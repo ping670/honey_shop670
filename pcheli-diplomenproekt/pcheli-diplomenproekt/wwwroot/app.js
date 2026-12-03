@@ -179,6 +179,14 @@ function showLoading(containerId, text) {
 // Зареждане на всички данни от сървъра
 async function initData() {
   await Promise.all([loadCatalog(), loadBeekeepers(), renderUserReviews()]);
+  // Наличностите и бройките на пчеларите се опресняват при връщане в раздела (поне на 60 сек.), без да се пречи на количката
+  let lastRefresh = Date.now();
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || Date.now() - lastRefresh < 60000) return;
+    lastRefresh = Date.now();
+    loadCatalog();
+    loadBeekeepers();
+  });
 }
 
 // Пълен каталог – за количка, бърз преглед и въпросника
@@ -272,15 +280,13 @@ function updateHeroStats() {
     const label = node.querySelector('[data-region-count]');
     if (label) label.textContent = n ? beekeeperWord(n) : 'очаква първия пчелар';
   });
+  if (window.RegionMap) window.RegionMap.update(perRegion, BEEKEEPERS_DATA);
 }
 
 function setupHeroMap() {
-  const frame = document.getElementById('google-map');
   document.querySelectorAll('.region-chip').forEach(node => {
     const open = () => {
-      if (frame && node.dataset.mapQ) {
-        frame.src = 'https://www.google.com/maps?q=' + encodeURIComponent(node.dataset.mapQ) + '&z=9&output=embed&hl=bg';
-      }
+      if (window.RegionMap) window.RegionMap.focus(node.dataset.region);
       document.querySelectorAll('.region-chip.is-active').forEach(c => c.classList.remove('is-active'));
       node.classList.add('is-active');
       if (node.classList.contains('is-empty')) {
@@ -380,7 +386,6 @@ function renderProducts() {
     const typeIcon = isPollen ? "🌼" : (p.type === "Подаръчен комплект" ? "🎁" : "🍯");
     const producerText = p.producer || "Сертифициран Български Пчелин";
     const babhText = p.babh || "БАБХ Регистрация";
-    const phoneContact = p.phone || "0888 123 456";
     const stockHtml = stockNote(p.sizes[0]);
     const firstAvailable = Math.max(0, p.sizes.findIndex(s => s.inStock));
     const producerHtml = p.beekeeperId
@@ -406,11 +411,6 @@ function renderProducts() {
 
           <p class="product-desc">${p.description}</p>
 
-          <div style="margin: 8px 0 10px; display: flex; justify-content: space-between; align-items: center;">
-            <a href="tel:${phoneContact}" class="product-beekeeper-contact" title="${t('Обадете се на пчеларя')}">
-              <span>📞 ${t('Пчелар')}: <strong>${phoneContact}</strong></span>
-            </a>
-          </div>
 
           <select class="product-size-select" id="size-select-${p.id}" onchange="updateProductPrice('${p.id}')">
             ${p.sizes.map((s, index) => `
@@ -537,8 +537,7 @@ window.openQuickView = function(productId) {
         <h4 style="font-size:1.3rem; margin:10px 0;">📍 ${product.origin}</h4>
         <div style="background: rgba(245, 158, 11, 0.1); padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; font-size: 0.88rem;">
           <strong style="color: #FCD34D;">Производител:</strong> ${product.producer || 'Български пчелин'}<br>
-          <strong style="color: #FCD34D;">БАБХ рег. №:</strong> ${product.babh || 'Регистриран обект'}<br>
-          <strong style="color: #FCD34D;">Телефон за връзка:</strong> <a href="tel:${product.phone || '0888123456'}" style="color:#FFF;">${product.phone || '0888 123 456'}</a>
+          <strong style="color: #FCD34D;">БАБХ рег. №:</strong> ${product.babh || 'Регистриран обект'}
         </div>
         <p style="color:var(--text-muted); margin-bottom:15px; font-size:0.92rem; line-height:1.5;">${product.description}</p>
         ${provenanceHtml(product)}
@@ -617,9 +616,7 @@ function renderBeekeepers() {
         <a href="beekeeper.html?id=${b.id}" class="btn btn-outline" style="padding: 6px 14px; font-size: 0.82rem;">
           <span>${t('Профил')}</span>
         </a>
-        <a href="tel:${b.phone}" class="btn btn-outline" style="padding: 6px 14px; font-size: 0.82rem;">
-          <span>📞 ${b.phone}</span>
-        </a>
+
       </div>
     </div>
   `).join('');

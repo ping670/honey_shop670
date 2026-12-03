@@ -50,11 +50,16 @@
     }
     const isAdmin = me.roles.includes('Admin');
     const isBk = me.roles.includes('Beekeeper');
-    host.innerHTML = `<button type="button" class="icon-btn" id="account-btn" aria-haspopup="true" aria-expanded="false">👤 <span>${esc((me.fullName || me.email).split(' ')[0])}</span></button>
+    // Символ за ролята: 👑 администратор, 🐝 пчелар, 🛒 клиент
+    const role = isAdmin ? { icon: '👑', label: 'Администратор' } : isBk ? { icon: '🐝', label: 'Пчелар' } : { icon: '🛒', label: 'Клиент' };
+    host.innerHTML = `<button type="button" class="icon-btn" id="account-btn" aria-haspopup="true" aria-expanded="false" title="${esc(tr(role.label))}">
+        <span class="role-icon" role="img" aria-label="${esc(tr(role.label))}">${role.icon}</span> <span>${esc((me.fullName || me.email).split(' ')[0])}</span></button>
       <div class="account-menu" id="account-menu" role="menu">
-        <div class="who">${esc(me.email)}</div>
+        <div class="who">${esc(me.email)}<br><small>${role.icon} ${esc(tr(role.label))}</small></div>
         ${isAdmin ? `<a href="admin.html">🛠️ ${esc(tr('Админ панел'))}</a>` : ''}
         ${isBk ? `<a href="panel.html">🐝 ${esc(tr('Панел на пчеларя'))}</a>` : ''}
+        ${(isAdmin || isBk) ? `<a href="chat.html">💬 ${esc(tr('Чат на пчеларите'))}</a>` : ''}
+        ${(isAdmin || isBk) ? `<a href="monitor.html">📊 ${esc(tr('Поръчки и пари'))}</a>` : ''}
         <a href="account.html">📦 ${esc(tr('Моите поръчки'))}</a>
         <a href="account.html#wishlist">♡ ${esc(tr('Любими'))}</a>
         <a href="account.html#subscriptions">🔁 ${esc(tr('Абонаменти'))}</a>
@@ -215,7 +220,7 @@
         const cancelled = r.status === 'Отказана';
         out.innerHTML = `<div class="card" style="margin-top:16px">
           <p style="margin:0 0 6px"><b>${esc(r.orderNumber)}</b> · <span class="badge ${cancelled ? 'bad' : r.status === 'Доставена' ? 'ok' : ''}">${esc(tr(r.status))}</span></p>
-          <p class="muted" style="margin:0 0 6px;font-size:.88rem">${esc(PB.date(r.createdAt, true))} · ${esc(r.courier)} (${esc(tr(r.deliveryType === 'Адрес' ? 'до адрес' : 'до офис'))}) · ${esc(r.deliveryCity)}</p>
+          <p class="muted" style="margin:0 0 6px;font-size:.88rem">${esc(PB.date(r.createdAt, true))} · ${esc(r.courier)} (${esc(tr(r.deliveryType === 'Адрес' ? 'до адрес' : 'до офис'))}) · ${esc(r.deliveryCity)}${r.deliveryDate ? ` · ${esc(tr('Дата на доставка'))}: <b>${esc(PB.date(r.deliveryDate))}</b>` : ''}</p>
           <p style="margin:0 0 6px;font-size:.9rem">${esc(tr('Плащане'))}: ${esc(r.paymentMethod)} — <b>${esc(tr(r.paymentStatus))}</b></p>
           ${PB.stepper(r.status, r.events)}
           <ul class="timeline">${r.events.map((ev) => `<li class="${ev.status === 'Отказана' ? 'cancelled' : ''}"><b>${esc(tr(ev.status))}</b>${ev.note ? ' — ' + esc(ev.note) : ''}<time>${esc(PB.date(ev.at, true))}</time></li>`).join('')}</ul>

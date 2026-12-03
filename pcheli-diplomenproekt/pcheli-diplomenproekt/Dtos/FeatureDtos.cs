@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 
 namespace pcheli_diplomenproekt.Dtos;
 
@@ -97,7 +97,7 @@ public record OrderEventDto(string Status, string? Note, DateTime At);
 
 public record TrackingDto(string OrderNumber, string Status, string PaymentStatus, string PaymentMethod, DateTime CreatedAt,
     string Courier, string DeliveryType, string DeliveryCity, decimal Total, bool IsGift,
-    List<OrderItemDto> Items, List<OrderEventDto> Events);
+    List<OrderItemDto> Items, List<OrderEventDto> Events, DateOnly? DeliveryDate = null);
 
 // ===================== Доставка и плащане =====================
 public record CourierOptionDto(string Name, decimal OfficePrice, decimal AddressPrice);
@@ -106,25 +106,6 @@ public record PublicConfigDto(bool CardPaymentsEnabled, bool CaptchaEnabled, dec
     int SubscriptionDiscountPercent, List<CourierOptionDto> Couriers, ShopInfoDto? Shop = null);
 
 public record PaymentSessionDto(string Url);
-
-// ===================== Блог =====================
-public record ArticleListDto(int Id, string Slug, string Title, string Summary, string CoverImage, string Author,
-    string Category, DateTime PublishedAt);
-
-public record ArticleDto(int Id, string Slug, string Title, string Summary, string Content, string CoverImage,
-    string Author, string Category, bool IsPublished, DateTime PublishedAt);
-
-public class ArticleUpsertDto
-{
-    [Required(ErrorMessage = "Заглавието е задължително"), MaxLength(200)] public string Title { get; set; } = string.Empty;
-    [MaxLength(120)] public string? Slug { get; set; }
-    [MaxLength(400)] public string Summary { get; set; } = string.Empty;
-    [Required(ErrorMessage = "Текстът е задължителен"), MaxLength(40000)] public string Content { get; set; } = string.Empty;
-    [MaxLength(250)] public string CoverImage { get; set; } = "./images/hero.png";
-    [MaxLength(100)] public string Author { get; set; } = "Екипът на Пчелари България";
-    [MaxLength(60)] public string Category { get; set; } = "Здраве";
-    public bool IsPublished { get; set; } = true;
-}
 
 // ===================== Пчелари: страница и панел =====================
 public record BeekeeperReviewDto(int Id, string AuthorName, string City, int Rating, string Comment, DateTime CreatedAt, string? ProductName);

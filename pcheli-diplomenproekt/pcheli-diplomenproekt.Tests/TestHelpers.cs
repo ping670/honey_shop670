@@ -15,6 +15,10 @@ public sealed class FakeNotifier : INotificationService
     public void OrderCreated(Order order) => Created.Add(order.OrderNumber);
     public void OrderStatusChanged(Order order) => StatusChanges.Add((order.OrderNumber, order.Status));
     public void OrderPaid(Order order) => Paid.Add(order.OrderNumber);
+    public List<string> Updated { get; } = new();
+    public List<(string Email, string OrderNumber)> BeekeeperUpdates { get; } = new();
+    public void OrderUpdated(Order order) => Updated.Add(order.OrderNumber);
+    public void BeekeeperOrderUpdated(string email, string apiaryName, Order order, IReadOnlyCollection<OrderItem> items) => BeekeeperUpdates.Add((email, order.OrderNumber));
     public void ApplicationDecided(BeekeeperApplication application, bool approved) => Decisions.Add((application.ApiaryName, approved));
 
     public List<(string Email, string Link)> PasswordResets { get; } = new();
@@ -28,6 +32,10 @@ public sealed class FakeNotifier : INotificationService
     public void EmailConfirmation(string email, string name, string link) => Confirmations.Add((email, link));
     public void ContactReceived(ContactMessage message, string? shopEmail, string? beekeeperEmail) => Contacts.Add((message.Subject, shopEmail, beekeeperEmail));
     public void BeekeeperNewOrder(string email, string apiaryName, Order order, IReadOnlyCollection<OrderItem> items) => BeekeeperOrders.Add((email, apiaryName, order.OrderNumber));
+    public List<(string Email, string OrderNumber)> BeekeeperCancellations { get; } = new();
+    public void BeekeeperOrderCancelled(string email, string apiaryName, Order order, IReadOnlyCollection<OrderItem> items) => BeekeeperCancellations.Add((email, order.OrderNumber));
+    public void BeekeeperOrderPaid(string email, string apiaryName, string orderNumber) { }
+    public void ChatReceived(string email, string fromName, string text) { }
     public void StockAvailable(string email, string productName, string url) => StockAvailables.Add((email, productName));
     public void Newsletter(string email, string subject, string htmlBody, string unsubscribeUrl) => Newsletters.Add((email, subject));
 }

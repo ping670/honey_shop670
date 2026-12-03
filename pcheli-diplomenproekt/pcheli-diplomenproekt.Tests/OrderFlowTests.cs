@@ -195,6 +195,36 @@ public class OrderFlowTests
         Assert.Equal((order.OrderNumber, "Изпратена"), Assert.Single(notifier.StatusChanges));
     }
 
+    [Fact]
+    public async Task CustomerCancel_NotifiesBeekeeper_Once()
+    {
+        using var db = new TestDb();
+        var (bk, product) = db.SeedProduct();
+        bk.Email = "pchelar@example.com";
+        db.Context.SaveChanges();
+        var notifier = new FakeNotifier();
+        var svc = Make.Orders(db, notifier);
+        var created = await svc.CreateAsync(Make.Order(product.Variants.First().Id));
+
+        await svc.CancelByCustomerAsync(created.OrderNumber, "0888 111 222", null, null);
+
+        Assert.Equal(("pchelar@example.com", created.OrderNumber), Assert.Single(notifier.BeekeeperCancellations));
+    }
+
+    [Fact]
+    public async Task LoggedInCustomer_WithoutEmail_GetsAccountEmail()
+    {
+        using var db = new TestDb();
+        var (_, product) = db.SeedProduct();
+        var user = Make.User(db, "akaunt@example.com");
+        var dto = Make.Order(product.Variants.First().Id);
+        dto.CustomerEmail = "";
+
+        await Make.Orders(db).CreateAsync(dto, new OrderContext(user.Id));
+
+        Assert.Equal("akaunt@example.com", db.Context.Orders.Single().CustomerEmail);
+    }
+
     // ---------- История и проследяване ----------
     [Fact]
     public async Task Track_ReturnsTimeline_ForMatchingPhoneInAnyFormat()

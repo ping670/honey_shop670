@@ -23,6 +23,10 @@ public interface IOrderService
     Task<TrackingDto> TrackAsync(string orderNumber, string phone);
     Task<OrderDto> UpdateStatusAsync(int id, string status, string? note = null);
     Task<OrderDto> UpdateStatusForBeekeeperAsync(int beekeeperId, int orderId, string status);
+    /// <summary>Корекция от администратор (количества, дата и място на доставка), докато поръчката не е изпратена.</summary>
+    Task<OrderDto> UpdateDetailsAsync(int id, UpdateOrderDto dto);
+    /// <summary>Корекция от клиента на собствена поръчка, докато е само „Приета“.</summary>
+    Task<OrderDto> UpdateDetailsByCustomerAsync(string orderNumber, string userId, UpdateOrderDto dto);
     /// <summary>Клиентът отказва поръчката си, докато е само „Приета“ и не е платена онлайн. Достъп: собственикът на акаунта или номер + телефон.</summary>
     Task<TrackingDto> CancelByCustomerAsync(string orderNumber, string? phone, string? userId, string? reason);
     /// <summary>Намира поръчка за клиент (собственик на акаунта или номер + телефон) – за разписка.</summary>
@@ -38,6 +42,8 @@ public class OrderService : IOrderService
     public const decimal ShippingCost = 3.00m;           // € (Еконт до офис, до 2 кг)
     public const int MaxQuantity = 50;
     public const string Cancelled = "Отказана";
+    public const string Corrected = "Коригирана"; // запис в историята, не е статус на поръчката
+    public const int MaxDeliveryDaysAhead = 60;
     public static readonly string[] Statuses = { "Приета", "Обработва се", "Изпратена", "Доставена", Cancelled };
 
     private readonly ApplicationDbContext _db;
@@ -132,13 +138,18 @@ public class OrderService : IOrderService
             : string.IsNullOrWhiteSpace(dto.PaymentMethod) ? "Наложен платеж (при доставка)" : dto.PaymentMethod.Trim();
         if (paymentMethod.Length > 50) paymentMethod = paymentMethod[..50];
 
+        // Влязъл клиент без попълнен имейл получава известията на имейла от акаунта си
+        var email = dto.CustomerEmail?.Trim();
+        if (string.IsNullOrEmpty(email) && context.UserId != null)
+            email = await _db.Users.Where(u => u.Id == context.UserId).Select(u => u.Email).FirstOrDefaultAsync();
+
         var order = new Order
         {
             UserId = context.UserId,
             SubscriptionId = context.SubscriptionId,
             CustomerName = dto.CustomerName.Trim(),
             CustomerPhone = dto.CustomerPhone.Trim(),
-            CustomerEmail = dto.CustomerEmail?.Trim() ?? string.Empty,
+            CustomerEmail = email ?? string.Empty,
             DeliveryCity = dto.DeliveryCity.Trim(),
             DeliveryAddress = dto.DeliveryAddress.Trim(),
             Notes = dto.Notes,
@@ -339,10 +350,125 @@ public class OrderService : IOrderService
         var dto = o.ToDto();
         return new TrackingDto(o.OrderNumber, o.Status, o.PaymentStatus, o.PaymentMethod, o.CreatedAt, o.Courier,
             o.DeliveryType, o.DeliveryCity, o.TotalAmount, o.IsGift, dto.Items,
-            o.Events.OrderBy(e => e.At).ThenBy(e => e.Id).Select(e => new OrderEventDto(e.Status, e.Note, e.At)).ToList());
+            o.Events.OrderBy(e => e.At).ThenBy(e => e.Id).Select(e => new OrderEventDto(e.Status, e.Note, e.At)).ToList(),
+            o.DeliveryDate);
     }
 
-    // ---------- Статус ----------
+    // ---------- Корекция ----------
+    public Task<OrderDto> UpdateDetailsAsync(int id, UpdateOrderDto dto) => CorrectAsync(id, dto, byCustomer: false);
+
+    public async Task<OrderDto> UpdateDetailsByCustomerAsync(string orderNumber, string userId, UpdateOrderDto dto)
+    {
+        var o = await FindOwnedAsync(orderNumber, null, userId, track: false);
+        return await CorrectAsync(o.Id, dto, byCustomer: true);
+    }
+
+    private async Task<OrderDto> CorrectAsync(int id, UpdateOrderDto dto, bool byCustomer)
+    {
+        await using var tx = await _db.Database.BeginTransactionAsync();
+        // Празна промяна, която заключва реда до края на транзакцията: две паралелни корекции (или смяна на статуса)
+        // не могат да коригират наличностите два пъти.
+        await _db.Orders.Where(x => x.Id == id).ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, x => x.Status));
+        var o = await _db.Orders.Include(x => x.Items).Include(x => x.Events).FirstOrDefaultAsync(x => x.Id == id)
+                ?? throw new BusinessException("Поръчката не е намерена.", StatusCodes.Status404NotFound);
+
+        if (byCustomer ? o.Status != "Приета" : o.Status is not ("Приета" or "Обработва се"))
+            throw new BusinessException(byCustomer
+                ? "Поръчката вече се обработва или е изпратена. Свържете се с нас, за да я коригираме."
+                : "Може да се коригира само поръчка, която още не е изпратена или отказана.", StatusCodes.Status409Conflict);
+
+        // Нови количества – само за артикули, които вече са в поръчката
+        var requested = (dto.Items ?? new()).GroupBy(i => i.ProductVariantId).ToDictionary(g => g.Key, g => g.Sum(i => i.Quantity));
+        if (requested.Keys.Any(v => o.Items.All(i => i.ProductVariantId != v)))
+            throw new BusinessException("Можете да променяте само артикули, които вече са в поръчката.");
+        if (requested.Values.Any(q => q < 1 || q > MaxQuantity))
+            throw new BusinessException($"Количеството трябва да е между 1 и {MaxQuantity}.");
+        var changes = o.Items.Where(i => requested.TryGetValue(i.ProductVariantId, out var q) && q != i.Quantity)
+            .Select(i => (Item: i, Qty: requested[i.ProductVariantId])).ToList();
+
+        var city = (dto.DeliveryCity ?? string.Empty).Trim();
+        var address = (dto.DeliveryAddress ?? string.Empty).Trim();
+        if (city.Length == 0 || address.Length == 0) throw new BusinessException("Градът и адресът са задължителни.");
+        var courier = string.IsNullOrWhiteSpace(dto.Courier) ? o.Courier : _shipping.NormalizeCourier(dto.Courier);
+        var type = string.IsNullOrWhiteSpace(dto.DeliveryType) ? o.DeliveryType : _shipping.NormalizeDeliveryType(dto.DeliveryType);
+
+        var date = dto.DeliveryDate ?? o.DeliveryDate;
+        if (date != o.DeliveryDate)
+        {
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            if (date <= today || date > today.AddDays(MaxDeliveryDaysAhead))
+                throw new BusinessException($"Изберете дата на доставка от утре до {MaxDeliveryDaysAhead} дни напред.");
+        }
+
+        var notes = changes.Select(c => $"{c.Item.ProductName}: {c.Item.Quantity}→{c.Qty} бр.").ToList();
+        if (date != o.DeliveryDate) notes.Add($"дата на доставка {date:dd.MM.yyyy}");
+        if (city != o.DeliveryCity || address != o.DeliveryAddress) notes.Add("адрес на доставка");
+        var carrierChanged = courier != o.Courier || type != o.DeliveryType;
+        if (carrierChanged) notes.Add($"{courier} ({type.ToLowerInvariant()})");
+        if (notes.Count == 0) return o.ToDto();
+
+        // Сумите се преизчисляват само при промяна на количества, куриер или тип доставка.
+        // Единичните цени и процентът отстъпка остават както при поръчката.
+        var subtotal = o.Subtotal; var discount = o.DiscountAmount; var shipping = o.ShippingAmount;
+        if (changes.Count > 0 || carrierChanged)
+        {
+            var variantIds = o.Items.Select(i => i.ProductVariantId).ToList();
+            var weights = await _db.ProductVariants.AsNoTracking().Where(v => variantIds.Contains(v.Id))
+                .ToDictionaryAsync(v => v.Id, v => v.WeightKg);
+            int Qty(OrderItem i) => requested.TryGetValue(i.ProductVariantId, out var q) ? q : i.Quantity;
+            var percent = o.Subtotal > 0 ? Math.Round(o.DiscountAmount * 100m / o.Subtotal) : 0m;
+            subtotal = o.Items.Sum(i => i.UnitPrice * Qty(i));
+            discount = Math.Round(subtotal * percent / 100m, 2);
+            shipping = _shipping.Calculate(courier, type, o.Items.Sum(i => weights.GetValueOrDefault(i.ProductVariantId) * Qty(i)), subtotal - discount);
+        }
+        var total = subtotal - discount + shipping;
+
+        // Платена поръчка или вече отворена платежна сесия: сумата не бива да се разминава с платената
+        var amountLocked = o.PaymentStatus == StripePaymentService.Paid ||
+                           (o.PaymentStatus == StripePaymentService.Pending && o.StripeSessionId != null);
+        if (amountLocked && total != o.TotalAmount)
+            throw new BusinessException("Поръчката е платена онлайн или плащането е започнато, затова сумата не може да се променя. " +
+                                        "Можете да промените само датата и адреса.", StatusCodes.Status409Conflict);
+
+        foreach (var (item, qty) in changes)
+        {
+            var variantId = item.ProductVariantId; var diff = qty - item.Quantity;
+            if (diff > 0)
+            {
+                var updated = await _db.ProductVariants
+                    .Where(v => v.Id == variantId && v.InStock && v.StockQuantity >= diff && v.Product!.InStock &&
+                                (v.Product.Beekeeper == null || v.Product.Beekeeper.IsActive))
+                    .ExecuteUpdateAsync(s => s.SetProperty(v => v.StockQuantity, v => v.StockQuantity - diff));
+                if (updated == 0)
+                    throw new BusinessException($"„{item.ProductName}“ ({item.Weight}): няма достатъчна наличност за увеличаване.");
+                await _db.ProductVariants.Where(v => v.Id == variantId && v.StockQuantity <= 0)
+                    .ExecuteUpdateAsync(s => s.SetProperty(v => v.InStock, false));
+            }
+            else
+            {
+                var back = -diff;
+                await _db.ProductVariants.Where(v => v.Id == variantId && v.StockQuantity <= 0)
+                    .ExecuteUpdateAsync(s => s.SetProperty(v => v.InStock, true));
+                await _db.ProductVariants.Where(v => v.Id == variantId)
+                    .ExecuteUpdateAsync(s => s.SetProperty(v => v.StockQuantity, v => v.StockQuantity + back));
+            }
+        }
+
+        foreach (var (item, qty) in changes) { item.Quantity = qty; item.TotalPrice = item.UnitPrice * qty; }
+        o.DeliveryCity = city; o.DeliveryAddress = address; o.DeliveryDate = date;
+        o.Courier = courier; o.DeliveryType = type;
+        o.Subtotal = subtotal; o.DiscountAmount = discount; o.ShippingAmount = shipping; o.TotalAmount = total;
+
+        var note = (byCustomer ? "От клиента: " : "От администратор: ") + string.Join("; ", notes);
+        o.Events.Add(new OrderEvent { Status = Corrected, Note = note.Length > 200 ? note[..200] : note, At = DateTime.UtcNow });
+
+        await _db.SaveChangesAsync();
+        await tx.CommitAsync();
+        _notify?.OrderUpdated(o);
+        await NotifyBeekeepersAsync(o, (n, email, apiary, items) => n.BeekeeperOrderUpdated(email, apiary, o, items));
+        return o.ToDto();
+    }
+
     // ---------- Отказ от клиента, разписка, изтекли плащания ----------
     private async Task<Order> FindOwnedAsync(string orderNumber, string? phone, string? userId, bool track)
     {
@@ -417,7 +543,29 @@ public class OrderService : IOrderService
         await _db.SaveChangesAsync();
         await tx.CommitAsync();
         _notify?.OrderStatusChanged(o);
+        if (status == Cancelled)
+            await NotifyBeekeepersAsync(o, (n, email, apiary, items) => n.BeekeeperOrderCancelled(email, apiary, o, items));
         return o.ToDto();
+    }
+
+    /// <summary>При отказ или корекция всеки пчелар с имейл получава писмо за своите артикули.</summary>
+    private async Task NotifyBeekeepersAsync(Order order,
+        Action<INotificationService, string, string, IReadOnlyCollection<OrderItem>> send)
+    {
+        if (_notify is null) return;
+        try
+        {
+            var productIds = order.Items.Select(i => i.ProductId).ToList();
+            var products = await _db.Products.AsNoTracking().Include(p => p.Beekeeper)
+                .Where(p => productIds.Contains(p.Id)).ToListAsync();
+            foreach (var g in products.Where(p => !string.IsNullOrWhiteSpace(p.Beekeeper?.Email)).GroupBy(p => p.Beekeeper!.Id))
+            {
+                var bk = g.First().Beekeeper!;
+                var mine = g.Select(p => p.Id).ToHashSet();
+                send(_notify, bk.Email, bk.ApiaryName, order.Items.Where(i => mine.Contains(i.ProductId)).ToList());
+            }
+        }
+        catch { /* промяната вече е записана – известието не бива да я проваля */ }
     }
 
     public async Task<StatsDto> GetStatsAsync() => new(

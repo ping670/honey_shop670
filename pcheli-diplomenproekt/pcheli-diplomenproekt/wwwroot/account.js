@@ -161,12 +161,17 @@
         ${PB.stepper(o.status, o.events)}
         <ul style="margin:10px 0;padding-left:18px">${o.items.map((i) => `<li>${i.quantity}× ${esc(i.productName)} <span class="muted">(${esc(i.weight)}) · ${esc(i.apiaryName)}</span></li>`).join('')}</ul>
         <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center">
-          <span>${esc(tr('Общо'))}: <b>${PB.money(o.totalAmount)}</b> <span class="muted">· ${esc(o.courier)} (${esc(tr(o.deliveryType === 'Адрес' ? 'до адрес' : 'до офис'))})</span></span>
+          <span>${esc(tr('Общо'))}: <b>${PB.money(o.totalAmount)}</b> <span class="muted">· ${esc(o.courier)} (${esc(tr(o.deliveryType === 'Адрес' ? 'до адрес' : 'до офис'))}) · ${esc(o.deliveryCity)}, ${esc(o.deliveryAddress)}${o.deliveryDate ? ` · ${esc(tr('Дата на доставка'))}: <b>${esc(PB.date(o.deliveryDate))}</b>` : ''}</span></span>
           <span><button class="pbtn ghost small" data-track>${esc(tr('Проследи'))}</button>
           <a class="pbtn ghost small" target="_blank" rel="noopener" href="/api/account/orders/${encodeURIComponent(o.orderNumber)}/receipt">🧾 ${esc(tr('Разписка'))}</a>
           <button class="pbtn ghost small" data-again>${esc(tr('Поръчай отново'))}</button>
+          ${o.status === 'Приета' ? `<button class="pbtn ghost small" data-fix>✎ ${esc(tr('Коригирай'))}</button>` : ''}
           ${o.status === 'Приета' && o.paymentStatus !== 'Платена' ? `<button class="pbtn danger small" data-cancel>✕ ${esc(tr('Откажи'))}</button>` : ''}</span></div>
-        <div data-tl></div></div>`).join('');
+        <div data-edit-order></div><div data-tl></div></div>`).join('');
+      body().querySelectorAll('[data-fix]').forEach((b) => b.addEventListener('click', () => {
+        const card = b.closest('.card');
+        editOrder(card, orders.find((x) => x.orderNumber === card.dataset.o));
+      }));
       body().querySelectorAll('[data-track]').forEach((b) => b.addEventListener('click', async () => {
         const card = b.closest('.card'); const o = orders.find((x) => x.orderNumber === card.dataset.o);
         const host = card.querySelector('[data-tl]');
@@ -190,6 +195,39 @@
         reorder(o);
       }));
     } catch (ex) { fail(ex); }
+  }
+
+  // Корекция на количества, дата и място на доставка (сървърът проверява наличности и преизчислява сумата)
+  function editOrder(card, o) {
+    const host = card.querySelector('[data-edit-order]');
+    if (host.innerHTML) { host.innerHTML = ''; return; }
+    const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+    const option = (value, label, current) => `<option value="${esc(value)}" ${value === current ? 'selected' : ''}>${esc(label)}</option>`;
+    const couriers = cfg.couriers.length ? cfg.couriers.map((c) => c.name) : [o.courier];
+    const id = 'fix-' + o.orderNumber;
+    host.innerHTML = `<form class="grid cols-2" style="margin-top:12px">
+      ${o.items.map((i) => `<div class="field" style="grid-column:1/-1"><label for="${esc(id)}-q${i.productVariantId}">${esc(i.productName)} (${esc(i.weight)}) – ${esc(tr('Количество'))}</label>
+        <input id="${esc(id)}-q${i.productVariantId}" type="number" min="1" max="50" required data-variant="${i.productVariantId}" value="${i.quantity}"></div>`).join('')}
+      <div class="field"><label for="${esc(id)}-city">${esc(tr('Град'))}</label><input id="${esc(id)}-city" name="city" required maxlength="100" value="${esc(o.deliveryCity)}"></div>
+      <div class="field"><label for="${esc(id)}-date">${esc(tr('Дата на доставка'))}</label><input id="${esc(id)}-date" name="date" type="date" min="${day(1)}" max="${day(60)}" value="${esc(o.deliveryDate || '')}"></div>
+      <div class="field" style="grid-column:1/-1"><label for="${esc(id)}-addr">${esc(tr('Адрес или офис на куриер'))}</label><input id="${esc(id)}-addr" name="addr" required maxlength="250" value="${esc(o.deliveryAddress)}"></div>
+      <div class="field"><label for="${esc(id)}-courier">${esc(tr('Куриер'))}</label><select id="${esc(id)}-courier" name="courier">${couriers.map((c) => option(c, c, o.courier)).join('')}</select></div>
+      <div class="field"><label for="${esc(id)}-type">${esc(tr('Доставка до'))}</label><select id="${esc(id)}-type" name="type">${option('Офис', tr('До офис'), o.deliveryType)}${option('Адрес', tr('До адрес'), o.deliveryType)}</select></div>
+      <div data-msg role="alert" style="grid-column:1/-1"></div>
+      <div style="grid-column:1/-1"><button class="pbtn primary" type="submit">${esc(tr('Запази'))}</button></div></form>`;
+    const form = host.querySelector('form');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!form.reportValidity()) return;
+      const f = form.elements;
+      const dto = { deliveryCity: f.city.value.trim(), deliveryAddress: f.addr.value.trim(), courier: f.courier.value, deliveryType: f.type.value, deliveryDate: f.date.value || null,
+        items: [...form.querySelectorAll('[data-variant]')].map((x) => ({ productVariantId: Number(x.dataset.variant), quantity: Number(x.value) })) };
+      try {
+        await PB.api(`/account/orders/${encodeURIComponent(o.orderNumber)}`, { method: 'PUT', body: JSON.stringify(dto) });
+        PB.toast('✅ ' + tr('Поръчката е коригирана.'));
+        renderOrders();
+      } catch (ex) { form.querySelector('[data-msg]').innerHTML = `<div class="alert error">${esc(ex.message)}</div>`; }
+    });
   }
 
   // Подготвя количката със същите артикули (цените и наличностите се проверяват от сървъра при поръчка)

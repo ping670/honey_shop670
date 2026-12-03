@@ -6,7 +6,7 @@ using pcheli_diplomenproekt.Models;
 
 namespace pcheli_diplomenproekt.Services;
 
-public record EmailMessage(string To, string Subject, string HtmlBody);
+public record EmailMessage(string To, string Subject, string HtmlBody, string? ReplyTo = null);
 
 public interface IEmailSender
 {
@@ -34,6 +34,10 @@ public class SmtpEmailSender : IEmailSender
         using var mail = new MailMessage { From = new MailAddress(from, s["FromName"] ?? "Пчелари България"), Subject = message.Subject, IsBodyHtml = true, Body = message.HtmlBody };
         mail.SubjectEncoding = mail.BodyEncoding = Encoding.UTF8;
         mail.To.Add(message.To);
+        if (!string.IsNullOrWhiteSpace(message.ReplyTo))
+        {
+            try { mail.ReplyToList.Add(new MailAddress(message.ReplyTo)); } catch (FormatException) { /* невалиден имейл – без Reply-To */ }
+        }
         await client.SendMailAsync(mail, ct);
     }
 }
@@ -91,12 +95,17 @@ public interface INotificationService
 {
     void OrderCreated(Order order);
     void OrderStatusChanged(Order order);
+    void OrderUpdated(Order order);
+    void BeekeeperOrderUpdated(string email, string apiaryName, Order order, IReadOnlyCollection<OrderItem> items);
     void OrderPaid(Order order);
     void ApplicationDecided(BeekeeperApplication application, bool approved);
     void PasswordReset(string email, string name, string link);
     void EmailConfirmation(string email, string name, string link);
     void ContactReceived(ContactMessage message, string? shopEmail, string? beekeeperEmail);
     void BeekeeperNewOrder(string email, string apiaryName, Order order, IReadOnlyCollection<OrderItem> items);
+    void BeekeeperOrderCancelled(string email, string apiaryName, Order order, IReadOnlyCollection<OrderItem> items);
+    void BeekeeperOrderPaid(string email, string apiaryName, string orderNumber);
+    void ChatReceived(string email, string fromName, string text);
     void StockAvailable(string email, string productName, string url);
     void Newsletter(string email, string subject, string htmlBody, string unsubscribeUrl);
 }
@@ -105,10 +114,12 @@ public class NotificationService : INotificationService
 {
     private readonly EmailQueue _queue;
     private readonly string _baseUrl;
+    private readonly string? _shopEmail;
     public NotificationService(EmailQueue queue, IConfiguration config)
     {
         _queue = queue;
         _baseUrl = (config["App:PublicUrl"] ?? string.Empty).TrimEnd('/');
+        _shopEmail = config["Shop:ContactEmail"] ?? config["Admin:Email"];
     }
 
     private static string H(string? s) => HtmlText.Encode(s);
@@ -126,8 +137,34 @@ public class NotificationService : INotificationService
     private string TrackLink(Order o) => string.IsNullOrEmpty(_baseUrl) ? string.Empty
         : $"<p><a href=\"{H(_baseUrl)}/#track\">Проследете поръчката си</a> с номер <b>{H(o.OrderNumber)}</b> и телефона, който сте въвели.</p>";
 
+    /// <summary>Собственикът на магазина получава известие за всяка нова поръчка.</summary>
+    private void ShopNewOrder(Order o)
+    {
+        if (string.IsNullOrWhiteSpace(_shopEmail)) return;
+        var rows = string.Concat(o.Items.Select(i => $"<li>{i.Quantity}× {H(i.ProductName)} <small>({H(i.Weight)})</small> – {H(i.ApiaryName)}</li>"));
+        var body = $"<p>Постъпи поръчка <b>{H(o.OrderNumber)}</b> на стойност <b>{o.TotalAmount:0.00} €</b>.</p><ul>{rows}</ul><p>Клиент: {H(o.CustomerName)}, тел. {H(o.CustomerPhone)}</p>";
+        _queue.Enqueue(new EmailMessage(_shopEmail, $"Постъпила поръчка {o.OrderNumber}", Wrap("Постъпила поръчка", body)));
+    }
+
+    public void BeekeeperOrderPaid(string email, string apiaryName, string orderNumber)
+    {
+        if (string.IsNullOrWhiteSpace(email)) return;
+        var body = $"<p>Здравейте! Поръчка <b>{H(orderNumber)}</b> към пчелин <b>{H(apiaryName)}</b> е <b>платена</b>. Можете да я изпратите.</p>";
+        _queue.Enqueue(new EmailMessage(email, $"Платена поръчка {orderNumber}", Wrap("Поръчката е платена", body)));
+    }
+
+    public void ChatReceived(string email, string fromName, string text)
+    {
+        if (string.IsNullOrWhiteSpace(email)) return;
+        var body = $"<p>Ново съобщение в чата от <b>{H(fromName)}</b>:</p><p style=\"white-space:pre-wrap\">{H(text)}</p>" +
+                   (string.IsNullOrEmpty(_baseUrl) ? "" : $"<p><a href=\"{H(_baseUrl)}/chat.html\">Отвори чата</a></p>");
+        // темата не може да съдържа нов ред
+        _queue.Enqueue(new EmailMessage(email, $"Ново съобщение от {fromName.ReplaceLineEndings(" ")}", Wrap("Ново съобщение", body)));
+    }
+
     public void OrderCreated(Order o)
     {
+        ShopNewOrder(o);
         if (string.IsNullOrWhiteSpace(o.CustomerEmail)) return;
         var rows = string.Concat(o.Items.Select(i =>
             $"<tr><td style='padding:4px 8px'>{i.Quantity}× {H(i.ProductName)} <small>({H(i.Weight)})</small></td><td style='padding:4px 8px;text-align:right'>{i.TotalPrice:0.00} €</td></tr>"));
@@ -149,6 +186,28 @@ public class NotificationService : INotificationService
         if (string.IsNullOrWhiteSpace(o.CustomerEmail)) return;
         var body = $"<p>Здравейте, {H(o.CustomerName)}!</p><p>Статусът на поръчка <b>{H(o.OrderNumber)}</b> е променен на: <b>{H(o.Status)}</b>.</p>{TrackLink(o)}";
         _queue.Enqueue(new EmailMessage(o.CustomerEmail, $"Поръчка {o.OrderNumber}: {o.Status}", Wrap("Промяна на статуса", body)));
+    }
+
+    private static string DeliveryInfo(Order o) =>
+        $"Доставка: {H(o.Courier)} ({H(o.DeliveryType.ToLowerInvariant())}) до {H(o.DeliveryCity)}, {H(o.DeliveryAddress)}" +
+        (o.DeliveryDate is { } d ? $"<br>Желана дата: <b>{d:dd.MM.yyyy}</b>" : string.Empty);
+
+    public void OrderUpdated(Order o)
+    {
+        if (string.IsNullOrWhiteSpace(o.CustomerEmail)) return;
+        var rows = string.Concat(o.Items.Select(i => $"<li>{i.Quantity}× {H(i.ProductName)} <small>({H(i.Weight)})</small></li>"));
+        var body = $"<p>Здравейте, {H(o.CustomerName)}!</p><p>Поръчка <b>{H(o.OrderNumber)}</b> беше коригирана.</p><ul>{rows}</ul>" +
+                   $"<p>{DeliveryInfo(o)}<br>Общо: <b>{o.TotalAmount:0.00} €</b></p>{TrackLink(o)}";
+        _queue.Enqueue(new EmailMessage(o.CustomerEmail, $"Поръчка {o.OrderNumber} е коригирана", Wrap("Поръчката е коригирана", body)));
+    }
+
+    public void BeekeeperOrderUpdated(string email, string apiaryName, Order o, IReadOnlyCollection<OrderItem> items)
+    {
+        if (string.IsNullOrWhiteSpace(email)) return;
+        var rows = string.Concat(items.Select(i => $"<li>{i.Quantity}× {H(i.ProductName)} <small>({H(i.Weight)})</small></li>"));
+        var body = $"<p>Здравейте! Поръчка <b>{H(o.OrderNumber)}</b> към пчелин <b>{H(apiaryName)}</b> е <b>коригирана</b>. Актуалните данни са:</p>" +
+                   $"<ul>{rows}</ul><p>{DeliveryInfo(o)}</p>";
+        _queue.Enqueue(new EmailMessage(email, $"Коригирана поръчка {o.OrderNumber}", Wrap("Поръчката е коригирана", body)));
     }
 
     public void OrderPaid(Order o)
@@ -191,7 +250,7 @@ public class NotificationService : INotificationService
                    $"<p><b>Тема:</b> {H(m.Subject)}</p><p style=\"white-space:pre-wrap\">{H(m.Message)}</p>" +
                    "<p style=\"color:#8a7a68;font-size:13px\">Можете да отговорите директно на този подател.</p>";
         foreach (var to in new[] { shopEmail, beekeeperEmail }.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.OrdinalIgnoreCase))
-            _queue.Enqueue(new EmailMessage(to!, $"Съобщение от сайта: {m.Subject}", Wrap("Ново съобщение", body)));
+            _queue.Enqueue(new EmailMessage(to!, $"Съобщение от сайта: {m.Subject}", Wrap("Ново съобщение", body), m.Email));
     }
 
     public void BeekeeperNewOrder(string email, string apiaryName, Order o, IReadOnlyCollection<OrderItem> items)
@@ -204,6 +263,14 @@ public class NotificationService : INotificationService
                    (cod ? "<p>Плащането е <b>наложен платеж</b>.</p>" : o.PaymentStatus == "Чака плащане" ? "<p>Очаква се онлайн плащане – изчакайте потвърждение преди изпращане.</p>" : "<p>Поръчката е платена.</p>") +
                    (string.IsNullOrEmpty(_baseUrl) ? "" : $"<p><a href=\"{H(_baseUrl)}/panel.html\">Към панела на пчеларя</a></p>");
         _queue.Enqueue(new EmailMessage(email, $"Нова поръчка {o.OrderNumber}", Wrap("Нова поръчка", body)));
+    }
+
+    public void BeekeeperOrderCancelled(string email, string apiaryName, Order o, IReadOnlyCollection<OrderItem> items)
+    {
+        if (string.IsNullOrWhiteSpace(email)) return;
+        var rows = string.Concat(items.Select(i => $"<li>{i.Quantity}× {H(i.ProductName)} <small>({H(i.Weight)})</small></li>"));
+        var body = $"<p>Здравейте! Поръчка <b>{H(o.OrderNumber)}</b> към пчелин <b>{H(apiaryName)}</b> е <b>отказана</b>. Моля, не я изпращайте.</p><ul>{rows}</ul>";
+        _queue.Enqueue(new EmailMessage(email, $"Отказана поръчка {o.OrderNumber}", Wrap("Поръчката е отказана", body)));
     }
 
     public void StockAvailable(string email, string productName, string url)

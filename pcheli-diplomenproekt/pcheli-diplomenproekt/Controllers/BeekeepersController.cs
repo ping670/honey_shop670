@@ -15,15 +15,19 @@ public class BeekeepersController : ControllerBase
 
     // GET: api/beekeepers?region=Родопи
     [HttpGet]
-    public async Task<IActionResult> GetAll([FromQuery] string? region) => Ok(await _beekeepers.GetAllAsync(region));
+    public async Task<IActionResult> GetAll([FromQuery] string? region) => Ok((await _beekeepers.GetAllAsync(region)).Select(b => b with { Phone = string.Empty }));
 
     // GET: api/beekeepers/5
     [HttpGet("{id:int}")]
-    public async Task<IActionResult> GetById(int id) => Ok(await _beekeepers.GetByIdAsync(id));
+    public async Task<IActionResult> GetById(int id) => Ok((await _beekeepers.GetByIdAsync(id)) with { Phone = string.Empty });
 
     // GET: api/beekeepers/5/detail – страница на пчелара: история, снимки, продукти и отзиви
     [HttpGet("{id:int}/detail")]
-    public async Task<IActionResult> GetDetail(int id) => Ok(await _beekeepers.GetDetailAsync(id));
+    public async Task<IActionResult> GetDetail(int id)
+    {
+        var d = await _beekeepers.GetDetailAsync(id);
+        return Ok(d with { Beekeeper = d.Beekeeper with { Phone = string.Empty } }); // телефонът на пчеларя не е публичен
+    }
 
     // POST: api/beekeepers/apply – записва заявка „В обработка“; публикува се след одобрение от администратор.
     // Ако кандидатът е влязъл в акаунта си, при одобрение получава достъп до личния панел на пчелара.

@@ -32,7 +32,7 @@ public record OrderDto(int Id, string OrderNumber, string CustomerName, string C
     decimal Subtotal, decimal DiscountAmount, decimal ShippingAmount, decimal TotalAmount, string Status,
     DateTime CreatedAt, List<OrderItemDto> Items,
     string PaymentStatus = "", string Courier = "", string DeliveryType = "", bool IsGift = false, string? GiftMessage = null,
-    List<OrderEventDto>? Events = null, bool CanUpdateStatus = false);
+    List<OrderEventDto>? Events = null, bool CanUpdateStatus = false, DateOnly? DeliveryDate = null);
 
 public record ReviewDto(int Id, string AuthorName, string City, int Rating, string Comment, bool IsApproved,
     DateTime CreatedAt, int? ProductId, string? ProductName);
@@ -96,6 +96,26 @@ public class CreateOrderDto
 
     [Required, MinLength(1, ErrorMessage = "Количката е празна")]
     public List<CreateOrderItemDto> Items { get; set; } = new();
+}
+
+/// <summary>Корекция на вече направена поръчка: количества, дата и място на доставка.</summary>
+public class UpdateOrderDto
+{
+    /// <summary>Новите количества за опаковки, които вече са в поръчката. Непосочените остават без промяна.</summary>
+    public List<CreateOrderItemDto> Items { get; set; } = new();
+
+    [Required(ErrorMessage = "Градът е задължителен"), MaxLength(100)]
+    public string DeliveryCity { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Адресът е задължителен"), MaxLength(250)]
+    public string DeliveryAddress { get; set; } = string.Empty;
+
+    /// <summary>Ако липсват, куриерът и типът доставка не се променят.</summary>
+    [MaxLength(30)] public string? Courier { get; set; }
+    [MaxLength(20)] public string? DeliveryType { get; set; }
+
+    /// <summary>Ако липсва, датата не се променя.</summary>
+    public DateOnly? DeliveryDate { get; set; }
 }
 
 /// <summary>Заявка за изчисляване на цената (подбор на куриер, отстъпка, доставка) без създаване на поръчка.</summary>
@@ -261,7 +281,7 @@ public static class Mapping
         p.Variants.OrderBy(v => v.Id).Select(v => new VariantDto(v.Id, v.Label, v.Weight, v.Price, v.InStock && v.StockQuantity > 0, v.StockQuantity)).ToList(),
         p.Beekeeper == null ? null : new BeekeeperSummaryDto(p.Beekeeper.Id, p.Beekeeper.FullName, p.Beekeeper.ApiaryName,
             p.Beekeeper.RegistrationNumber, p.Beekeeper.Region?.Name ?? string.Empty, p.Beekeeper.CityOrVillage,
-            p.Beekeeper.Phone, p.Beekeeper.Rating),
+            string.Empty, p.Beekeeper.Rating),
         p.Contents, p.BatchNumber, p.HarvestYear, p.LabReportUrl, p.LabSummary, p.Certificates, p.NameEn,
         p.DescriptionEn, p.CreatedAt);
 
@@ -281,5 +301,6 @@ public static class Mapping
         o.Items.Select(i => new OrderItemDto(i.ProductId, i.ProductVariantId, i.ProductName, i.ApiaryName, i.Weight,
             i.Quantity, i.UnitPrice, i.TotalPrice)).ToList(),
         o.PaymentStatus, o.Courier, o.DeliveryType, o.IsGift, o.GiftMessage,
-        o.Events.OrderBy(e => e.At).ThenBy(e => e.Id).Select(e => new OrderEventDto(e.Status, e.Note, e.At)).ToList());
+        o.Events.OrderBy(e => e.At).ThenBy(e => e.Id).Select(e => new OrderEventDto(e.Status, e.Note, e.At)).ToList(),
+        DeliveryDate: o.DeliveryDate);
 }

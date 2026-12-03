@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="bg">
 <head>
@@ -70,7 +71,6 @@
       <button data-tab="inventory">Наличности</button>
       <button data-tab="orders">Поръчки</button>
       <button data-tab="subscriptions">Абонаменти</button>
-      <button data-tab="articles">Блог</button>
       <button data-tab="reviews">Отзиви</button>
       <button data-tab="promocodes">Промо кодове</button>
       <button data-tab="users">Потребители</button>
@@ -143,21 +143,20 @@
   </form>
 </dialog>
 
-<dialog id="article-dialog">
-  <form method="dialog" id="article-form">
-    <h3 id="article-dialog-title" style="margin-top:0">Статия</h3>
+<dialog id="order-dialog">
+  <form method="dialog" id="order-form">
+    <h3 id="order-dialog-title" style="margin-top:0">Корекция на поръчка</h3>
     <div class="grid2">
-      <label class="full">Заглавие<input name="title" required maxlength="200"></label>
-      <label>Адрес (slug, по желание)<input name="slug" maxlength="120"></label>
-      <label>Категория<input name="category" value="Здраве"></label>
-      <label>Автор<input name="author" value="Екипът на Пчелари България"></label>
-      <label>Заглавна снимка<input name="coverImage" value="./images/hero.png"></label>
-      <label class="full">Кратко описание<input name="summary" maxlength="400"></label>
-      <label class="full">Текст (абзаците се разделят с празен ред; „## “ – подзаглавие; „- “ – списък)
-        <textarea name="content" rows="12" required></textarea></label>
-      <label><span><input type="checkbox" name="isPublished" checked> Публикувана</span></label>
+      <div class="full" id="order-items" style="display:grid;gap:8px"></div>
+      <label>Град<input name="deliveryCity" required maxlength="100"></label>
+      <label>Дата на доставка<input name="deliveryDate" type="date"></label>
+      <label class="full">Адрес или офис на куриер<input name="deliveryAddress" required maxlength="250"></label>
+      <label>Куриер<select name="courier"></select></label>
+      <label>Доставка до<select name="deliveryType"><option>Офис</option><option>Адрес</option></select></label>
     </div>
-    <div class="row" style="margin-top:14px"><button class="primary" value="save">Запази</button><button value="cancel" formnovalidate>Откажи</button></div>
+    <p><small>Сумата се преизчислява при промяна на количество, куриер или тип доставка. Клиентът и пчеларите получават имейл.</small></p>
+    <div id="order-error" class="msg err" role="alert"></div>
+    <div class="row"><button class="primary" value="save">Запази</button><button value="cancel" formnovalidate>Откажи</button></div>
   </form>
 </dialog>
 
@@ -167,7 +166,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtDate = d => new Date(d).toLocaleString('bg-BG');
 const eur = n => Number(n || 0).toFixed(2) + ' €';
-let tab = 'dashboard', editingProductId = null, editingArticleId = null, charts = [];
+let tab = 'dashboard', editingProductId = null, charts = [];
 let ordersState = { page: 1, status: '', search: '', from: '', to: '' };
 let auditState = { page: 1, user: '', search: '' };
 const STATUSES = ['Приета','Обработва се','Изпратена','Доставена','Отказана'];
@@ -233,14 +232,6 @@ async function load() {
       c.innerHTML = `<p><small>Само за преглед. Абонатите ги управляват от профила си; поръчките се създават автоматично на датата на доставка.</small></p>` +
         table(['Продукт','Кол.','На всеки','Следваща доставка','Статус','Доставка','Създадени'], rows.map(s => `<tr><td>${esc(s.productName)}<br><small>${esc(s.variantLabel)}</small></td><td>${s.quantity}</td><td>${s.intervalMonths} мес.</td><td>${fmtDate(s.nextDeliveryDate)}</td>
           <td><span class="badge ${s.status === 'Активен' ? 'good' : ''}">${esc(s.status)}</span></td><td>${esc(s.deliveryCity)}<br><small>${esc(s.courier)} · ${esc(s.deliveryType)}</small></td><td>${s.ordersCreated}</td></tr>`));
-    } else if (tab === 'articles') {
-      const rows = await api('/admin/articles'); window._articles = rows;
-      c.innerHTML = `<div class="row"><button class="primary" id="new-article">+ Нова статия</button> <a href="/blog" target="_blank" rel="noopener">Отвори блога ↗</a></div>` +
-        table(['Заглавие','Категория','Публикувана','Дата',''], rows.map(a => `<tr><td><a href="/blog/${esc(a.slug)}" target="_blank" rel="noopener">${esc(a.title)}</a><br><small>/${esc(a.slug)}</small></td><td>${esc(a.category)}</td><td>${a.isPublished ? 'Да' : '<span class="badge low">Чернова</span>'}</td><td>${fmtDate(a.publishedAt)}</td>
-          <td><button data-edit="${a.id}">Редактирай</button> <button class="danger" data-del="${a.id}">Изтрий</button></td></tr>`));
-      $('#new-article').onclick = () => openArticle(null);
-      c.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => openArticle(window._articles.find(a => a.id == b.dataset.edit)));
-      c.querySelectorAll('[data-del]').forEach(b => b.onclick = () => confirm('Да се изтрие ли статията?') && act(() => api(`/admin/articles/${b.dataset.del}`, {method:'DELETE'}), 'Изтрита.'));
     } else if (tab === 'reviews') {
       const rows = await api('/admin/reviews');
       c.innerHTML = table(['Дата','Автор','Оценка','Отзив','Публикуван',''], rows.map(r => `<tr><td>${fmtDate(r.createdAt)}</td><td>${esc(r.authorName)}<br><small>${esc(r.city)}</small></td><td>${'★'.repeat(r.rating)}</td><td>${esc(r.comment)}</td><td>${r.isApproved ? 'Да' : 'Чака'}</td>
@@ -318,22 +309,52 @@ async function renderOrders(c) {
       <button id="of-labels" type="button">🖨 Товарителници за избраните</button></div>` +
     table(['<input type="checkbox" id="of-all">','№','Дата','Клиент','Доставка','Артикули','Сума','Плащане','Статус'], rows.map(o => `<tr><td><input type="checkbox" data-pick="${o.id}"></td><td>${esc(o.orderNumber)}${o.isGift ? ' 🎁' : ''}</td><td>${fmtDate(o.createdAt)}</td>
       <td>${esc(o.customerName)}<br><small>${esc(o.customerPhone)} ${esc(o.customerEmail)}</small></td>
-      <td>${esc(o.deliveryCity)}<br><small>${esc(o.deliveryAddress)}</small><br><small>${esc(o.courier)} · ${esc(o.deliveryType)}</small></td>
+      <td>${esc(o.deliveryCity)}<br><small>${esc(o.deliveryAddress)}</small><br><small>${esc(o.courier)} · ${esc(o.deliveryType)}</small>${o.deliveryDate ? `<br><small>📅 ${fmtDay(o.deliveryDate)}</small>` : ''}</td>
       <td>${o.items.map(i => `${i.quantity}× ${esc(i.productName)} <small>(${esc(i.weight)})</small>`).join('<br>')}${o.giftMessage ? `<br><small>🎁 ${esc(o.giftMessage)}</small>` : ''}</td>
       <td><b>${eur(o.totalAmount)}</b><br><small>${o.promoCode ? 'код ' + esc(o.promoCode) + ' −' + eur(o.discountAmount) : ''}</small></td>
       <td>${esc(o.paymentMethod)}<br><span class="badge ${o.paymentStatus === 'Платена' ? 'good' : ''}">${esc(o.paymentStatus)}</span></td>
-      <td><select data-status="${o.id}" ${o.status === 'Отказана' ? 'disabled title="Отказаната поръчка не може да се променя"' : ''}>${STATUSES.map(x => `<option ${x === o.status ? 'selected' : ''}>${x}</option>`).join('')}</select><br><small>${o.status === 'Отказана' ? '✕ Отказана' : 'Фаза ' + (Math.max(0, STATUSES.indexOf(o.status)) + 1) + ' от 4'}${o.events && o.events.length ? ' · ' + fmtDate(o.events[o.events.length - 1].at) : ''}</small></td></tr>`)) +
+      <td><select data-status="${o.id}" ${o.status === 'Отказана' ? 'disabled title="Отказаната поръчка не може да се променя"' : ''}>${STATUSES.map(x => `<option ${x === o.status ? 'selected' : ''}>${x}</option>`).join('')}</select><br><small>${o.status === 'Отказана' ? '✕ Отказана' : 'Фаза ' + (Math.max(0, STATUSES.indexOf(o.status)) + 1) + ' от 4'}${o.events && o.events.length ? ' · ' + fmtDate(o.events[o.events.length - 1].at) : ''}</small>${['Приета', 'Обработва се'].includes(o.status) ? `<br><button type="button" data-fix="${o.id}">✎ Коригирай</button>` : ''}</td></tr>`)) +
     pager(s.page, total, size);
   const apply = () => { ordersState = { page: 1, status: $('#of-status').value, search: $('#of-search').value.trim(), from: $('#of-from').value, to: $('#of-to').value }; load(); };
   $('#of-go').onclick = apply; $('#of-search').addEventListener('keydown', e => e.key === 'Enter' && apply());
   c.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => { ordersState.page = +b.dataset.pg; load(); });
   $('#of-all').onchange = e => c.querySelectorAll('[data-pick]').forEach(x => x.checked = e.target.checked);
   $('#of-labels').onclick = () => { const ids = [...c.querySelectorAll('[data-pick]:checked')].map(x => x.dataset.pick); if (!ids.length) return say('Изберете поне една поръчка.', 'err'); window.open('/api/admin/orders/labels?ids=' + ids.join(','), '_blank'); };
+  c.querySelectorAll('[data-fix]').forEach(b => b.onclick = () => openOrder(rows.find(o => o.id == b.dataset.fix)).catch(e => say(e.message, 'err')));
   c.querySelectorAll('[data-status]').forEach(sel => sel.onchange = () => {
     if (sel.value === 'Отказана' && !confirm('Отказаната поръчка е окончателна: количествата се връщат в наличност и статусът не може да се променя. Продължавате ли?')) return load();
     act(() => api(`/admin/orders/${sel.dataset.status}/status`, {method:'PUT', body: JSON.stringify({status: sel.value})}), 'Статусът е обновен.');
   });
 }
+
+// ---------------- Корекция на поръчка ----------------
+let editingOrderId = null;
+const fmtDay = d => d.split('-').reverse().join('.');   // „2026-12-10“ → „10.12.2026“ (без часова зона)
+async function openOrder(o) {
+  const cfg = await api('/config');
+  editingOrderId = o.id;
+  const f = $('#order-form'); f.reset(); $('#order-error').textContent = '';
+  $('#order-dialog-title').textContent = 'Корекция на поръчка ' + o.orderNumber;
+  $('#order-items').innerHTML = o.items.map(i => `<label>${esc(i.productName)} (${esc(i.weight)}) – количество
+    <input type="number" min="1" max="50" required data-variant="${i.productVariantId}" value="${i.quantity}"></label>`).join('');
+  f.elements.courier.innerHTML = cfg.couriers.map(x => `<option>${esc(x.name)}</option>`).join('');
+  for (const k of ['deliveryCity', 'deliveryAddress', 'courier', 'deliveryType']) f.elements[k].value = o[k];
+  f.elements.deliveryDate.value = o.deliveryDate || '';
+  $('#order-dialog').showModal();
+}
+// При грешка диалогът остава отворен с въведеното
+$('#order-form').addEventListener('submit', async e => {
+  if (e.submitter && e.submitter.value !== 'save') return;
+  e.preventDefault();
+  const f = e.target.elements;
+  const body = { deliveryCity: f.deliveryCity.value, deliveryAddress: f.deliveryAddress.value, courier: f.courier.value,
+    deliveryType: f.deliveryType.value, deliveryDate: f.deliveryDate.value || null,
+    items: [...e.target.querySelectorAll('[data-variant]')].map(x => ({ productVariantId: +x.dataset.variant, quantity: +x.value })) };
+  try {
+    await api(`/admin/orders/${editingOrderId}`, { method: 'PUT', body: JSON.stringify(body) });
+    $('#order-dialog').close(); await load(); say('Поръчката е коригирана.', 'good');
+  } catch (err) { $('#order-error').textContent = err.message; }
+});
 
 // ---------------- Пчелари ----------------
 let editingBeekeeperId = null, regionsCache = [];
@@ -478,22 +499,15 @@ $('#product-form').addEventListener('submit', e => {
   act(() => editingProductId ? api(`/admin/products/${editingProductId}`, {method:'PUT', body: JSON.stringify(body)}) : api('/admin/products', {method:'POST', body: JSON.stringify(body)}), 'Продуктът е записан.');
 });
 
-// ---------------- Блог ----------------
-function openArticle(a) {
-  editingArticleId = a ? a.id : null;
-  const f = $('#article-form'); f.reset();
-  $('#article-dialog-title').textContent = a ? 'Редакция на статия' : 'Нова статия';
-  if (a) { for (const k of ['title','slug','category','author','coverImage','summary','content']) f.elements[k].value = a[k] ?? ''; f.elements.isPublished.checked = a.isPublished; }
-  $('#article-dialog').showModal();
-}
-$('#article-form').addEventListener('submit', e => {
-  if (e.submitter && e.submitter.value !== 'save') return;
-  const f = e.target.elements;
-  const body = { title: f.title.value, slug: f.slug.value || null, category: f.category.value, author: f.author.value, coverImage: f.coverImage.value, summary: f.summary.value, content: f.content.value, isPublished: f.isPublished.checked };
-  act(() => editingArticleId ? api(`/admin/articles/${editingArticleId}`, {method:'PUT', body: JSON.stringify(body)}) : api('/admin/articles', {method:'POST', body: JSON.stringify(body)}), 'Статията е записана.');
-});
-
 (async () => { try { await api('/auth/me'); showApp(); } catch { showLogin(); } })();
+
+// Табло, наличности и поръчки се опресняват сами при нови поръчки и плащания (не прекъсва писане, избор или маркирани поръчки)
+setInterval(() => {
+  const a = document.activeElement;
+  const busy = document.hidden || $('#app-view').style.display !== 'block' ||
+    (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) || document.querySelector('[data-pick]:checked') || document.querySelector('.modal-backdrop, dialog[open]');
+  if (!busy && ['dashboard', 'inventory', 'orders'].includes(tab)) load();
+}, 15000);
 </script>
 </body>
 </html>

@@ -23,11 +23,11 @@ builder.Services.AddScoped<IPromoService, PromoService>();
 builder.Services.AddScoped<IRegionService, RegionService>();
 builder.Services.AddScoped<IAccountService, AccountService>();
 builder.Services.AddScoped<ISubscriptionService, SubscriptionService>();
-builder.Services.AddScoped<IArticleService, ArticleService>();
 builder.Services.AddScoped<IStatsService, StatsService>();
 builder.Services.AddScoped<IAuditService, AuditService>();
 builder.Services.AddScoped<AuditFilter>();
 builder.Services.AddScoped<IUploadService, UploadService>();
+builder.Services.AddSingleton<ChatFileStore>();
 builder.Services.AddScoped<IAccountSecurityService, AccountSecurityService>();
 builder.Services.AddScoped<IUserAdminService, UserAdminService>();
 builder.Services.AddScoped<IContactService, ContactService>();
@@ -172,6 +172,12 @@ builder.Services.AddSwaggerGen(c =>
 });
 
 var app = builder.Build();
+
+// SMTP с потребител, но без парола: писмата ще се провалят тихо във фонов режим – предупреждаваме още при стартиране
+if (!string.IsNullOrWhiteSpace(app.Configuration["Email:Host"]) && !string.IsNullOrWhiteSpace(app.Configuration["Email:User"])
+    && string.IsNullOrWhiteSpace(app.Configuration["Email:Password"]))
+    app.Logger.LogWarning("Email:Password не е зададена – писмата НЯМА да се изпращат. Задайте я с: " +
+                          "dotnet user-secrets set \"Email:Password\" \"<парола за приложения>\"");
 
 // Миграции + начални данни
 using (var scope = app.Services.CreateScope())

@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -134,25 +134,6 @@ public class PaymentsController : ControllerBase
         var ok = await _payments.HandleWebhookAsync(payload, Request.Headers["Stripe-Signature"].FirstOrDefault());
         return ok ? Ok() : BadRequest();
     }
-}
-
-[ApiController]
-[Route("api/articles")]
-public class ArticlesController : ControllerBase
-{
-    private readonly IArticleService _articles;
-    public ArticlesController(IArticleService articles) => _articles = articles;
-
-    [HttpGet]
-    public async Task<IActionResult> List([FromQuery] int page = 1, [FromQuery] int pageSize = 9, [FromQuery] string? category = null)
-    {
-        var (items, total) = await _articles.GetPublishedAsync(page, pageSize, category);
-        Response.Headers["X-Total-Count"] = total.ToString();
-        return Ok(items);
-    }
-
-    [HttpGet("{slug}")]
-    public async Task<IActionResult> Get(string slug) => Ok(await _articles.GetBySlugAsync(slug));
 }
 
 [ApiController]

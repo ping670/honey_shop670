@@ -69,6 +69,18 @@
       (when[s] ? '<time>' + PB.esc(PB.date(when[s], true)) + '</time>' : '') + '</li>').join('') + '</ol>';
   };
 
+  /** Периодично опреснява данни, без да пречи: не върви при скрит таб, при писане във поле или при отворен диалог. */
+  PB.autoRefresh = function (fn, ms) {
+    const busy = () => {
+      const a = document.activeElement;
+      return document.hidden || (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && a.type !== 'checkbox' && a.id !== 'mon-status')
+        || !!document.querySelector('dialog[open], .modal.open, .modal.show');
+    };
+    const run = () => { if (!busy()) { try { fn(); } catch (e) { /* ignore */ } } };
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) run(); });
+    return setInterval(run, ms || 10000);
+  };
+
   PB.toast = function (msg) {
     if (typeof window.showToast === 'function') return window.showToast(msg);
     let c = document.getElementById('pb-toasts');

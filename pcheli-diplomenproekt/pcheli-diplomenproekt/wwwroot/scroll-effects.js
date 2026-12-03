@@ -376,6 +376,7 @@
     ];
 
     targetSections.forEach(section => {
+      if (section.querySelector(':scope > .honey-drip-bar')) return; // вече има капки
       // Ensure section has relative positioning for absolute children
       const pos = getComputedStyle(section).position;
       if (pos === 'static') section.style.position = 'relative';
@@ -416,20 +417,25 @@
      INIT ALL
   ────────────────────────────────────────────── */
   function init() {
-    initScrollProgress();
-    initCursorGlow();
-    initGlowSeparators();
-    insertWaveDividers();
-    initSectionDividers();
-    initScrollReveal();
-    initParallax();
-    initRippleEffect();
-    initSectionColorShift();
-    initSectionGlowPulse();
-    initShimmer();
-    updateProductImages();
-    initSmoothScroll();
-    initHoneyDrips();
+    // Всяка функция е изолирана — грешка в една не спира останалите (напр. капките мед)
+    [
+      // initHoneyDrips изключена — заменена от honey-fall.js
+      initScrollProgress,
+      initCursorGlow,
+      initGlowSeparators,
+      insertWaveDividers,
+      initSectionDividers,
+      initScrollReveal,
+      initParallax,
+      initRippleEffect,
+      initSectionColorShift,
+      initSectionGlowPulse,
+      initShimmer,
+      updateProductImages,
+      initSmoothScroll,
+    ].forEach(fn => {
+      try { fn(); } catch (err) { console.error('[scroll-effects]', fn.name, err); }
+    });
   }
 
   if (document.readyState === 'loading') {

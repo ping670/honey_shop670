@@ -25,7 +25,6 @@ public static class DbInitializer
         await SeedReviewsAsync(context);
         await SeedExtras.EnrichProductsAsync(context);
         await SeedExtras.SeedGiftSetsAsync(context);
-        await SeedExtras.SeedArticlesAsync(context);
         await SeedAdminAsync(services, logger);
     }
 
@@ -92,8 +91,25 @@ public static class DbInitializer
             return;
         }
 
-        var user = await users.FindByNameAsync(username);
-        if (user is null)
+        var adminEmail = config["Admin:Email"];
+        var user = await users.FindByNameAsync(username)
+                   ?? (string.IsNullOrWhiteSpace(adminEmail) ? null : await users.FindByEmailAsync(adminEmail));
+        if (user is not null)
+        {
+            // Съществуващ акаунт (напр. регистриран като клиент): паролата от настройките е източникът на истина.
+            if (!await users.CheckPasswordAsync(user, password))
+            {
+                var token = await users.GeneratePasswordResetTokenAsync(user);
+                var reset = await users.ResetPasswordAsync(user, token, password);
+                if (!reset.Succeeded)
+                    logger.LogError("Паролата на администратора не е обновена: {Errors}", string.Join("; ", reset.Errors.Select(e => e.Description)));
+                else
+                    logger.LogInformation("Паролата на администратор '{User}' е синхронизирана с настройките.", user.UserName);
+            }
+            if (!user.EmailConfirmed) { user.EmailConfirmed = true; await users.UpdateAsync(user); }
+            if (await users.IsInRoleAsync(user, CustomerRole)) await users.RemoveFromRoleAsync(user, CustomerRole);
+        }
+        else
         {
             user = new ApplicationUser { UserName = username, Email = config["Admin:Email"], EmailConfirmed = true, FullName = "Администратор" };
             var result = await users.CreateAsync(user, password);

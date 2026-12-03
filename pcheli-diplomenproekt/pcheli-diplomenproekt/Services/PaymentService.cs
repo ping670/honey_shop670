@@ -119,6 +119,16 @@ public class StripePaymentService : IPaymentService
         });
     }
 
+    /// <summary>Пчеларите, получили „изчакайте плащане“, научават, че могат да изпратят.</summary>
+    private async Task NotifyBeekeepersPaidAsync(Order order)
+    {
+        var productIds = order.Items.Select(i => i.ProductId).ToList();
+        var beekeepers = await _db.Products.AsNoTracking().Where(p => productIds.Contains(p.Id) && p.Beekeeper != null)
+            .Select(p => p.Beekeeper!).ToListAsync();
+        foreach (var bk in beekeepers.DistinctBy(b => b.Id))
+            _notify.BeekeeperOrderPaid(bk.Email, bk.ApiaryName, order.OrderNumber);
+    }
+
     public async Task<bool> HandleWebhookAsync(string payload, string? signatureHeader)
     {
         if (!Enabled || !VerifySignature(payload, signatureHeader, _webhookSecret!, DateTimeOffset.UtcNow))
@@ -153,6 +163,7 @@ public class StripePaymentService : IPaymentService
                     order.Events.Add(new OrderEvent { Status = "Платена", Note = "Плащането с карта е получено", At = DateTime.UtcNow });
                     await _db.SaveChangesAsync();
                     _notify.OrderPaid(order);
+                    await NotifyBeekeepersPaidAsync(order);
                 }
                 break;
 

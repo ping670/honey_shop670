@@ -25,6 +25,9 @@ public class Order
     [Required, MaxLength(250)]
     public string DeliveryAddress { get; set; } = string.Empty;
 
+    /// <summary>Желана дата на доставка (задава се при корекция на поръчката).</summary>
+    public DateOnly? DeliveryDate { get; set; }
+
     [MaxLength(500)]
     public string? Notes { get; set; }
 

@@ -10,12 +10,12 @@
   <link rel="icon" href="favicon.ico">
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="pages.css">
-  <script>try{var th=localStorage.getItem('pchelari_theme');if(th)document.documentElement.dataset.theme=th;}catch(e){}</script>
 </head>
 <body class="page">
   <header class="site-header"><div class="wrap">
     <a class="brand" href="/">🐝 Пчелари България</a>
-    <nav><a href="/">Начало</a><a href="/#products">Каталог</a><a href="/blog">Блог</a><a href="/contact.html">Контакти</a><span id="site-tools"></span></nav>
+    <nav><a href="/">Начало</a><a href="/#products">Каталог</a><a href="/#beekeepers">Пчелари</a><a href="/contact.html">Контакти</a>
+      <span id="site-tools"></span></nav>
   </div></header>
 
   <main class="wrap">
@@ -32,7 +32,7 @@
           <tr><td><code>pcheli_auth</code></td><td>Бисквитка (HttpOnly)</td><td>Поддържа входа в акаунта (клиент, пчелар, администратор)</td><td>До 8 часа неактивност</td></tr>
           <tr><td><code>pchelari_bg_cart</code></td><td>Локално хранилище</td><td>Съдържание на количката</td><td>Докато не го изчистите</td></tr>
           <tr><td><code>pchelari_wishlist</code></td><td>Локално хранилище</td><td>Любими продукти на гост (при вход се сливат с акаунта)</td><td>Докато не го изчистите</td></tr>
-          <tr><td><code>pchelari_theme</code>, <code>pchelari_lang</code></td><td>Локално хранилище</td><td>Избрани тема (светла/тъмна) и език</td><td>Докато не го изчистите</td></tr>
+          <tr><td><code>pchelari_lang</code></td><td>Локално хранилище</td><td>Избран език</td><td>Докато не го изчистите</td></tr>
           <tr><td><code>pchelari_consent</code></td><td>Локално хранилище</td><td>Помни, че сте видели това известие</td><td>Докато не го изчистите</td></tr>
           <tr><td>Данни на сесията (sessionStorage)</td><td>Сесия на браузъра</td><td>Кратко запомняне на стъпки в страницата (напр. въведение, отворен продукт)</td><td>До затваряне на раздела</td></tr>
           <tr><td>Кеш на приложението (service worker)</td><td>Кеш на браузъра</td><td>По-бързо зареждане на статичните файлове и страница „Няма връзка“</td><td>Докато не го изчистите</td></tr>

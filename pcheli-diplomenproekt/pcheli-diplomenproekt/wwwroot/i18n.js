@@ -13,7 +13,7 @@
     'Блог': 'Blog', 'Помощ при избор': 'Help me choose', 'Отзиви': 'Reviews', 'Проследи поръчка': 'Track order', 'За Пчелари': 'For Beekeepers',
     'ПЧЕЛАРИ БЪЛГАРИЯ': 'BEEKEEPERS BULGARIA', 'ОБЕДИНЕНИ БЪЛГАРСКИ ПЧЕЛИНИ': 'UNITED BULGARIAN APIARIES',
     '📞 0888 123 456 (Национална Линия)': '📞 0888 123 456 (National line)',
-    'Магазин': 'Shop', 'Моят профил': 'My account',
+    'Администратор': 'Administrator', 'Пчелар': 'Beekeeper', 'Клиент': 'Customer', 'Магазин': 'Shop', 'Моят профил': 'My account',
     // --- начален екран и карта ---
     'Пчеларите на България,': 'The beekeepers of Bulgaria,', 'обединени': 'united', 'на едно място': 'in one place',
     '🍯 Разгледай мед и прашец': '🍯 Browse honey and pollen', '🐝 Добави своя пчелин': '🐝 Add your apiary', 'Научи повече': 'Learn more',
@@ -22,7 +22,7 @@
     'Странджа': 'Strandzha', 'Родопи': 'Rhodopes', 'Тракия': 'Thrace', 'Добруджа': 'Dobruja', 'Дунавска равнина': 'Danube Plain',
     'Стара планина': 'Balkan Mountains', 'Пирин и Рила': 'Pirin & Rila', 'региона': 'regions', 'кошера': 'hives', 'продукта': 'products',
     // --- каталог ---
-    'Реколта 2026 • Директно от кошера': 'Harvest 2026 • Straight from the hive', 'Каталог: Пчелен Мед & Пчелен Прашец': 'Catalog: Bee Honey & Bee Pollen',
+    'Реколта 2026 • Директно от кошера': 'Harvest 2026 • Straight from the hive', 'Каталог: Пчелен мед и пчелен прашец': 'Catalog: Bee Honey & Bee Pollen',
     'Всеки буркан мед и пакет прашец идва от сертифициран пчелин. Виждате точния регион, номера по БАБХ и телефон за директна връзка с пчеларя.':
       'Every jar of honey and bag of pollen comes from a certified apiary. You see the exact region, the BFSA registration number and a phone number to reach the beekeeper directly.',
     'Всички Продукти': 'All Products', '🍯 Натурален Пчелен Мед': '🍯 Natural Bee Honey', '🌼 Пчелен Прашец': '🌼 Bee Pollen', '🎁 Подаръчни Комплекти': '🎁 Gift Sets',
@@ -169,12 +169,17 @@
     'Поверителност': 'Privacy', 'Бисквитки': 'Cookies', 'Към съдържанието': 'Skip to content', 'Известие за бисквитки': 'Cookie notice', 'Разбрах': 'Got it',
     'Повече информация': 'More information',
     'Сайтът използва само необходими бисквитки и локално хранилище (вход, количка, любими, тема и език). Не проследяваме посетителите и не показваме реклами.':
-      'This site only uses necessary cookies and local storage (sign-in, cart, favourites, theme and language). We do not track visitors or show ads.',
+      'This site only uses necessary cookies and local storage (sign-in, cart, favourites and language). We do not track visitors or show ads.',
     'Бюлетин': 'Newsletter', 'Запиши ме': 'Subscribe', 'Вашият имейл': 'Your email', 'Имейл за бюлетина': 'Newsletter email', 'Благодарим!': 'Thank you!',
     'Пишете ни': 'Write to us', 'Пишете на пчеларя': 'Write to the beekeeper', 'Уведоми ме, когато е наличен': 'Notify me when available', 'Страница на продукта': 'Product page',
     'Изпратете съобщение': 'Send a message', 'Съобщение до пчелин': 'Message to apiary', 'Въпрос към': 'Question for',
     'Съобщението ще бъде препратено на пчелина и на екипа на платформата.': 'Your message will be forwarded to the apiary and the platform team.',
     'Попълнете всички полета (съобщението – поне 10 символа).': 'Fill in all fields (message – at least 10 characters).', 'Съобщението е изпратено.': 'Your message has been sent.',
+    'Прикачи файл или снимка': 'Attach a file or photo', 'Гласово съобщение': 'Voice message', 'редактирано': 'edited', 'Прочетено': 'Read', 'Изпратено': 'Sent', 'пише…': 'is typing…',
+    'Корекция на съобщение': 'Editing message', 'нов файл или запис заменя стария': 'a new file or recording replaces the old one', 'Записва се… натиснете ⏹ за край': 'Recording… press ⏹ to finish',
+    'Файлът е твърде голям (максимум 10 МБ).': 'The file is too large (10 MB maximum).', 'Браузърът не поддържа запис на звук (нужен е HTTPS или localhost).': 'This browser cannot record audio (HTTPS or localhost is required).',
+    'Няма достъп до микрофона. Разрешете го в браузъра.': 'No access to the microphone. Allow it in your browser.', 'гласово-съобщение': 'voice-message', 'Първо спрете записа.': 'Stop the recording first.',
+    'Коригирана': 'Updated', 'Коригирай': 'Edit order', 'Дата на доставка': 'Delivery date', 'Поръчката е коригирана.': 'The order has been updated.',
     'Куриер': 'Courier', 'До офис': 'To office', 'До адрес': 'To address', 'Безплатна доставка при поръчка над': 'Free delivery on orders over'
   };
 
@@ -272,24 +277,11 @@
   };
 
   // ---------- Тема ----------
-  // Сайтът е тъмен по подразбиране; светлата тема е по избор на потребителя
-  I18N.theme = document.documentElement.dataset.theme || store.get(THEME_KEY) || 'dark';
-  I18N.setTheme = function (theme) {
-    I18N.theme = theme === 'light' ? 'light' : 'dark';
-    document.documentElement.dataset.theme = I18N.theme;
-    store.set(THEME_KEY, I18N.theme);
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', I18N.theme === 'light' ? '#FBF6EC' : '#140a05');
-    refreshButtons();
-  };
-
+  // Сайтът е само в тъмна тема; остатъкът от старата настройка се изчиства
+  I18N.theme = 'dark';
+  try { store.remove ? store.remove(THEME_KEY) : localStorage.removeItem(THEME_KEY); } catch (e) { /* без достъп до хранилището */ }
   // ---------- Бутони за език и тема ----------
   function refreshButtons() {
-    document.querySelectorAll('[data-tool="theme"]').forEach((b) => {
-      b.textContent = I18N.theme === 'light' ? '🌙' : '☀️';
-      const label = I18N.lang === 'en' ? (I18N.theme === 'light' ? 'Dark theme' : 'Light theme') : (I18N.theme === 'light' ? 'Тъмна тема' : 'Светла тема');
-      b.title = label; b.setAttribute('aria-label', label);
-    });
     document.querySelectorAll('[data-tool="lang"]').forEach((b) => {
       b.textContent = I18N.lang === 'en' ? 'BG' : 'EN';
       const label = I18N.lang === 'en' ? 'Превключи на български' : 'Switch to English';
@@ -300,7 +292,7 @@
   I18N.mountTools = function (host) {
     if (!host || host.dataset.mounted) return;
     host.dataset.mounted = '1';
-    const only = host.dataset.tools; // "theme" – само тема (напр. в блога, който е на български)
+    const only = host.dataset.tools; // "none" – без бутони
     host.innerHTML = '';
     const mk = (tool, onClick) => {
       const b = document.createElement('button');
@@ -308,14 +300,12 @@
       b.addEventListener('click', onClick);
       host.appendChild(b);
     };
-    if (!only || only === 'theme') mk('theme', () => I18N.setTheme(I18N.theme === 'light' ? 'dark' : 'light'));
     if (!only) mk('lang', () => I18N.setLang(I18N.lang === 'en' ? 'bg' : 'en'));
     host.style.display = 'inline-flex'; host.style.gap = '6px';
     refreshButtons();
   };
 
   document.addEventListener('DOMContentLoaded', () => {
-    document.documentElement.dataset.theme = I18N.theme;
     document.querySelectorAll('#site-tools').forEach(I18N.mountTools);
     if (I18N.lang === 'en') I18N.apply(); else document.documentElement.lang = 'bg';
     startObserver();

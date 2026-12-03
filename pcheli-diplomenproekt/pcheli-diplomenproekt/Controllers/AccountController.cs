@@ -201,6 +201,13 @@ public class AccountController : ControllerBase
     public async Task<IActionResult> CancelOrder(string number, [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] CancelReasonDto? dto) =>
         Ok(await _orders.CancelByCustomerAsync(number, null, UserId, dto?.Reason));
 
+    // PUT: api/account/orders/BG-261118-1234 – корекция, докато поръчката е само „Приета“
+    [HttpPut("orders/{number}")]
+    [Authorize]
+    [EnableRateLimiting("track")]
+    public async Task<IActionResult> UpdateOrder(string number, [FromBody] UpdateOrderDto dto) =>
+        Ok(await _orders.UpdateDetailsByCustomerAsync(number, UserId, dto));
+
     // GET: api/account/orders/BG-261118-1234/receipt – разписка за печат
     [HttpGet("orders/{number}/receipt")]
     [Authorize]

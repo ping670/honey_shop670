@@ -31,13 +31,13 @@
   <!-- Main Stylesheet -->
   <link rel="stylesheet" href="styles.css">
   <!-- Scroll Transitions & Visual Effects -->
-  <link rel="stylesheet" href="scroll-effects.css">
+  <link rel="stylesheet" href="scroll-effects.css?v=2">
+  <link rel="stylesheet" href="honey-fall.css?v=3">
   <link rel="stylesheet" href="pages.css">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="intro.css">
   <script src="intro.js"></script>
   <meta name="theme-color" content="#140a05">
-  <script>try{var th=localStorage.getItem('pchelari_theme');if(th)document.documentElement.dataset.theme=th;}catch(e){}</script>
 </head>
 <body class="dark-theme">
 
@@ -59,11 +59,10 @@
         <a href="#map" data-i18n>Карта</a>
         <a href="#products" data-i18n>Каталог</a>
         <a href="#regions" data-i18n>Региони</a>
-        <a href="#pollen-guide" data-i18n>Пчелен Прашец</a>
         <a href="#beekeepers" data-i18n>Пчелари</a>
-        <a href="/blog" data-i18n>Блог</a>
         <a href="#quiz" data-i18n>Помощ при избор</a>
         <a href="#reviews" data-i18n>Отзиви</a>
+        <a href="/contact.html" data-i18n>Контакти</a>
         <a href="#track" onclick="window.openTrackModal && window.openTrackModal(); return false;" data-i18n>Проследи поръчка</a>
         <a href="tel:+359888123456" class="mobile-only-call-btn">
           📞 0888 123 456 (Национална Линия)
@@ -71,12 +70,6 @@
       </nav>
 
       <div class="nav-actions">
-        <!-- Button for beekeepers to register & offer products -->
-        <button class="btn btn-outline-gold nav-beekeeper-btn" onclick="window.openBeekeeperModal()">
-          <span>🐝</span>
-          <span data-i18n>За Пчелари</span>
-        </button>
-
         <!-- Език, тема и акаунт (попълва се от extras.js / i18n.js) -->
         <span id="site-tools" style="display:inline-flex; gap:6px; align-items:center;"></span>
         <div class="nav-account" id="nav-account"></div>
@@ -141,19 +134,17 @@
         <h2 class="section-title">Карта на пчеларите</h2>
       </div>
 
-      <figure class="hero-map hero-map--large gmap" aria-label="Карта на България с градовете, в които се произвежда и продава мед">
-        <div id="honey-map" class="honey-map" role="application" aria-label="Карта на градовете с мед"></div>
-        <figcaption>Натиснете регион, за да видите неговия мед и прашец</figcaption>
-      </figure>
-
-      <div class="region-chips" role="group" aria-label="Региони">
-        <button type="button" class="region-chip" data-region="Странджа" data-map-q="Странджа, България"><span>Странджа</span><small data-region-count="Странджа"></small></button>
-        <button type="button" class="region-chip" data-region="Родопи" data-map-q="Родопи, България"><span>Родопи</span><small data-region-count="Родопи"></small></button>
-        <button type="button" class="region-chip" data-region="Тракия" data-map-q="Тракийска низина, България"><span>Тракия</span><small data-region-count="Тракия"></small></button>
-        <button type="button" class="region-chip" data-region="Добруджа" data-map-q="Добруджа, България"><span>Добруджа</span><small data-region-count="Добруджа"></small></button>
-        <button type="button" class="region-chip" data-region="Дунавска равнина" data-map-q="Дунавска равнина, България"><span>Дунавска равнина</span><small data-region-count="Дунавска равнина"></small></button>
-        <button type="button" class="region-chip" data-region="Стара планина" data-map-q="Стара планина, България"><span>Стара планина</span><small data-region-count="Стара планина"></small></button>
-        <button type="button" class="region-chip" data-region="Пирин и Рила" data-map-q="Рила, България"><span>Пирин и Рила</span><small data-region-count="Пирин и Рила"></small></button>
+      <div class="rmap-layout">
+        <div class="rmap-list" role="group" aria-label="Региони">
+          <button type="button" class="region-chip" data-region="Странджа"><span>Странджа</span><small data-region-count="Странджа"></small></button>
+          <button type="button" class="region-chip" data-region="Родопи"><span>Родопи</span><small data-region-count="Родопи"></small></button>
+          <button type="button" class="region-chip" data-region="Тракия"><span>Тракия</span><small data-region-count="Тракия"></small></button>
+          <button type="button" class="region-chip" data-region="Добруджа"><span>Добруджа</span><small data-region-count="Добруджа"></small></button>
+          <button type="button" class="region-chip" data-region="Дунавска равнина"><span>Дунавска равнина</span><small data-region-count="Дунавска равнина"></small></button>
+          <button type="button" class="region-chip" data-region="Стара планина"><span>Стара планина</span><small data-region-count="Стара планина"></small></button>
+          <button type="button" class="region-chip" data-region="Пирин и Рила"><span>Пирин и Рила</span><small data-region-count="Пирин и Рила"></small></button>
+        </div>
+        <div class="rmap-wrap"><div id="region-map" class="rmap" role="application" aria-label="Карта на България с пчелините по региони"></div></div>
       </div>
 
       <div class="hero-unite-stats map-stats" aria-live="polite">
@@ -170,7 +161,7 @@
     <div class="container">
       <div class="section-header text-center">
         <span class="sub-heading">Реколта 2026 • Директно от кошера</span>
-        <h2 class="section-title">Каталог: Пчелен Мед &amp; Пчелен Прашец</h2>
+        <h2 class="section-title">Каталог: Пчелен мед и пчелен прашец</h2>
         <p style="max-width: 650px; margin: 10px auto 0; color: var(--text-soft); font-size: 0.95rem; line-height: 1.5;">
           Всеки буркан мед и пакет прашец идва от сертифициран пчелин. Виждате точния регион, номера по БАБХ и телефон за директна връзка с пчеларя.
         </p>
@@ -345,52 +336,6 @@
             <span class="region-specialty-tag">Чиста природа</span>
           </div>
         </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Educational Pollen Guide Section -->
-  <section class="pollen-guide-section" id="pollen-guide">
-    <div class="container">
-      <div class="section-header text-center">
-        <span class="sub-heading">Природна подкрепа за здравето</span>
-        <h2 class="section-title">Пчелен Прашец — Природна Енергия от Кошера</h2>
-        <p style="max-width: 680px; margin: 10px auto 0; color: var(--text-soft); font-size: 0.95rem; line-height: 1.5;">
-          Пчелният прашец е една от най-богатите природни храни. Съдържа всички 22 незаменими аминокиселини, растителни протеини и витамини от група B.
-        </p>
-      </div>
-
-      <div class="pollen-grid">
-        <div class="pollen-feature-card">
-          <div class="pollen-feature-icon">❄️</div>
-          <h3 class="pollen-feature-title">Пресен Суров Замразен Прашец</h3>
-          <p class="pollen-feature-text">
-            Събира се ежедневно от кошерите и се замразява веднага при -18°C без сушене. По този начин се запазват <strong>100% от живите ензими</strong>, витамин C и естествените пробиотични бактерии. Разтапя се леко на езика.
-          </p>
-        </div>
-
-        <div class="pollen-feature-card">
-          <div class="pollen-feature-icon">☀️</div>
-          <h3 class="pollen-feature-title">Сушен Цветен Прашец</h3>
-          <p class="pollen-feature-text">
-            Внимателно изсушен при щадяща температура под 38°C по традиционна българска пчеларска технология. Удобен за ежедневно съхранение в буркан. Приема се по 1 супена лъжица сутрин с кисело мляко или лъжица мед.
-          </p>
-        </div>
-
-        <div class="pollen-feature-card">
-          <div class="pollen-feature-icon">🛡️</div>
-          <h3 class="pollen-feature-title">22 Незаменими Аминокиселини</h3>
-          <p class="pollen-feature-text">
-            Пълен източник на растителен протеин, фолиева киселина, рутин и антиоксиданти. Подпомага имунитета, дава стабилна естествена енергия през деня и ускорява възстановяването при физическо и умствено натоварване.
-          </p>
-        </div>
-      </div>
-
-      <div style="text-align: center; margin-top: 35px;">
-        <button class="btn btn-primary btn-lg" onclick="window.filterByType('Пчелен прашец')">
-          <span>🌼 Разгледай Предложенията за Пчелен Прашец</span>
-          <i data-lucide="arrow-down"></i>
-        </button>
       </div>
     </div>
   </section>
@@ -851,7 +796,6 @@
             <li><a href="#products" onclick="window.filterByType('Мед')">🍯 100% Натурален Мед</a></li>
             <li><a href="#products" onclick="window.filterByType('Пчелен прашец')">🌼 Пресен Суров Прашец</a></li>
             <li><a href="#products" onclick="window.filterByType('Пчелен прашец')">☀️ Сушен Цветен Прашец</a></li>
-            <li><a href="#pollen-guide">🧬 Ползи от Прашеца</a></li>
             <li><a href="#quiz">❓ Помощ при избор</a></li>
           </ul>
         </div>
@@ -883,10 +827,11 @@
   <script src="common.js"></script>
   <script src="app.js"></script>
   <script src="extras.js"></script>
-  <script src="honey-map.js"></script>
+  <script src="region-map.js"></script>
   <script src="consent.js"></script>
   <!-- Scroll Transitions & Visual Effects -->
-  <script src="scroll-effects.js"></script>  <script>
+  <script src="scroll-effects.js?v=2"></script>
+  <script src="honey-fall.js?v=3"></script>  <script>
     // Initialize Lucide icons
     lucide.createIcons();
   </script>

@@ -22,6 +22,7 @@
       return;
     }
     renderShell();
+    PB.autoRefresh(() => { if (!$('tb')) return; if (tab === 'inventory') renderInventory(); else if (tab === 'orders') renderOrders(); }, 15000);
   }
 
   function renderLogin() {
@@ -162,7 +163,7 @@
       tb().innerHTML = orders.length ? orders.map((o) => `<div class="card">
         <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px"><b>${esc(o.orderNumber)} <span class="muted">· ${esc(PB.date(o.createdAt, true))}</span></b>
           <span><span class="badge ${o.status === 'Отказана' ? 'bad' : o.status === 'Доставена' ? 'ok' : ''}">${esc(tr(o.status))}</span> <span class="badge">${esc(tr(o.paymentStatus || o.paymentMethod))}</span></span></div>
-        <p style="margin:8px 0">👤 ${esc(o.customerName)} · 📞 <a href="tel:${esc(o.customerPhone)}">${esc(o.customerPhone)}</a><br>📍 ${esc(o.deliveryCity)}, ${esc(o.deliveryAddress)} · ${esc(o.courier)} (${esc(tr(o.deliveryType === 'Адрес' ? 'до адрес' : 'до офис'))})
+        <p style="margin:8px 0">👤 ${esc(o.customerName)} · 📞 <a href="tel:${esc(o.customerPhone)}">${esc(o.customerPhone)}</a><br>📍 ${esc(o.deliveryCity)}, ${esc(o.deliveryAddress)} · ${esc(o.courier)} (${esc(tr(o.deliveryType === 'Адрес' ? 'до адрес' : 'до офис'))})${o.deliveryDate ? `<br>📅 ${esc(tr('Дата на доставка'))}: <b>${esc(PB.date(o.deliveryDate))}</b>` : ''}
           ${o.isGift ? `<br>🎁 ${esc(tr('Подарък'))}${o.giftMessage ? ': ' + esc(o.giftMessage) : ''}` : ''}${o.notes ? `<br>📝 ${esc(o.notes)}` : ''}</p>
         ${PB.stepper(o.status, o.events)}
         <ul style="margin:0;padding-left:18px">${o.items.map((i) => `<li>${i.quantity}× ${esc(i.productName)} (${esc(i.weight)}) — ${PB.money(i.totalPrice)}</li>`).join('')}</ul>

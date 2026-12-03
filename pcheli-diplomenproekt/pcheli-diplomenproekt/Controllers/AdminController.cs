@@ -20,7 +20,6 @@ public class AdminController : ControllerBase
     private readonly IReviewService _reviews;
     private readonly IPromoService _promos;
     private readonly IStatsService _stats;
-    private readonly IArticleService _articles;
     private readonly IAuditService _audit;
     private readonly ISubscriptionService _subscriptions;
     private readonly IConfiguration _config;
@@ -31,12 +30,12 @@ public class AdminController : ControllerBase
     private readonly INewsletterService _newsletter;
 
     public AdminController(IBeekeeperService beekeepers, IProductService products, IOrderService orders,
-        IReviewService reviews, IPromoService promos, IStatsService stats, IArticleService articles, IAuditService audit,
+        IReviewService reviews, IPromoService promos, IStatsService stats, IAuditService audit,
         ISubscriptionService subscriptions, IConfiguration config, IRegionService regions, IUserAdminService userAdmin,
         IAccountSecurityService security, IContactService contact, INewsletterService newsletter)
     {
         _beekeepers = beekeepers; _products = products; _orders = orders; _reviews = reviews; _promos = promos;
-        _stats = stats; _articles = articles; _audit = audit; _subscriptions = subscriptions; _config = config;
+        _stats = stats; _audit = audit; _subscriptions = subscriptions; _config = config;
         _regions = regions; _userAdmin = userAdmin; _security = security; _contact = contact; _newsletter = newsletter;
     }
 
@@ -212,6 +211,14 @@ public class AdminController : ControllerBase
         return Ok(await _orders.UpdateStatusAsync(id, dto.Status));
     }
 
+    // PUT: api/admin/orders/5 – корекция на количества, дата и място на доставка
+    [HttpPut("orders/{id:int}")]
+    public async Task<IActionResult> UpdateOrder(int id, [FromBody] UpdateOrderDto dto)
+    {
+        this.AuditDetails("Корекция на поръчка");
+        return Ok(await _orders.UpdateDetailsAsync(id, dto));
+    }
+
     // GET: api/admin/orders/export?status=&from=&to= – CSV за Excel
     [HttpGet("orders/export")]
     public async Task<IActionResult> ExportOrders([FromQuery] string? status = null, [FromQuery] string? search = null,
@@ -260,28 +267,6 @@ public class AdminController : ControllerBase
 
     [HttpDelete("promocodes/{id:int}")]
     public async Task<IActionResult> DeletePromo(int id) { await _promos.DeleteAsync(id); return NoContent(); }
-
-    // ----- Блог -----
-    [HttpGet("articles")]
-    public async Task<IActionResult> Articles() => Ok(await _articles.GetAllAsync());
-
-    [HttpPost("articles")]
-    public async Task<IActionResult> CreateArticle([FromBody] ArticleUpsertDto dto)
-    {
-        var a = await _articles.CreateAsync(dto);
-        this.AuditDetails($"Статия „{a.Title}“");
-        return Ok(a);
-    }
-
-    [HttpPut("articles/{id:int}")]
-    public async Task<IActionResult> UpdateArticle(int id, [FromBody] ArticleUpsertDto dto)
-    {
-        this.AuditDetails($"Статия „{dto.Title}“");
-        return Ok(await _articles.UpdateAsync(id, dto));
-    }
-
-    [HttpDelete("articles/{id:int}")]
-    public async Task<IActionResult> DeleteArticle(int id) { await _articles.DeleteAsync(id); return NoContent(); }
 
     // ----- Абонаменти (само за преглед) -----
     [HttpGet("subscriptions")]

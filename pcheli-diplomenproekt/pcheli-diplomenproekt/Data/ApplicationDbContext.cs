@@ -34,6 +34,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<ContactMessage> ContactMessages => Set<ContactMessage>();
     public DbSet<NewsletterSubscriber> NewsletterSubscribers => Set<NewsletterSubscriber>();
     public DbSet<StockAlert> StockAlerts => Set<StockAlert>();
+    public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -44,6 +45,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             e.HasIndex(m => m.CreatedAt);
             e.HasOne(m => m.Beekeeper).WithMany().HasForeignKey(m => m.BeekeeperId).OnDelete(DeleteBehavior.SetNull);
         });
+
+        modelBuilder.Entity<ChatMessage>(e => { e.HasIndex(m => m.CreatedAt); e.HasIndex(m => m.BeekeeperId); });
 
         modelBuilder.Entity<NewsletterSubscriber>(e =>
         {

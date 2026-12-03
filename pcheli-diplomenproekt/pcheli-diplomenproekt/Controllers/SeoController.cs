@@ -93,7 +93,7 @@ public class SeoController : Controller
                      ".then(function(r){return r.json().catch(function(){return{}}).then(function(d){m.textContent=r.ok?(d.message||'Готово.'):(d.message||d.detail||d.title||'Грешка.');});})" +
                      ".catch(function(){m.textContent='Няма връзка със сървъра.';});});";
 
-        return Content(BlogPage.Layout($"{p.Name} – Пчелари България", desc, sb.ToString(), url, Abs(p.Image), LdJson(ld), "product", available ? null : script),
+        return Content(SeoPage.Layout($"{p.Name} – Пчелари България", desc, sb.ToString(), url, Abs(p.Image), LdJson(ld), "product", available ? null : script),
             "text/html; charset=utf-8");
     }
 
@@ -128,7 +128,7 @@ public class SeoController : Controller
         };
         if (!string.IsNullOrWhiteSpace(b.PhotoUrl)) ld["image"] = Abs(b.PhotoUrl);
 
-        return Content(BlogPage.Layout($"{b.ApiaryName} – пчелин в {b.Region?.Name} | Пчелари България", desc, sb.ToString(), url,
+        return Content(SeoPage.Layout($"{b.ApiaryName} – пчелин в {b.Region?.Name} | Пчелари България", desc, sb.ToString(), url,
             string.IsNullOrWhiteSpace(b.PhotoUrl) ? null : Abs(b.PhotoUrl), LdJson(ld), "profile"), "text/html; charset=utf-8");
     }
 }

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Site</title>
+  <style>
+    body, html {
+      margin: 0;
+      padding: 0;
+      height: 200vh; /* make page scrollable */
+      font-family: Arial, sans-serif;
+      background: #f0f0f0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    /* Intro slide – shown on page load */
+    .intro {
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background: #222;
+      color: #fff;
+      overflow: hidden;
+      animation: fadeIn 1s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(30px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    /* Main content – hidden until we scroll past the intro */
+    .hero {
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background: #222;
+      color: #fff;
+      overflow: hidden;
+      opacity: 0;
+      transition: opacity 1s ease-out;
+    }
+    .hero.visible { opacity: 1; }
+    h1 { font-size: 4rem; margin: 0; }
+    .image-wrapper {
+      margin-top: 2rem;
+      opacity: 0;
+      transform: translateY(30px);
+      transition: opacity 1s ease-out, transform 1s ease-out;
+    }
+    .image-wrapper.visible { opacity: 1; transform: translateY(0); }
+    img { max-width: 80%; height: auto; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <!-- Intro slide -->
+  <section class="intro">
+    <h1>My Site</h1>
+    <img src="https://source.unsplash.com/800x450/?nature,technology" alt="Landing image">
+  </section>
+
+  <!-- Main site content – appears after scrolling -->
+  <section class="hero">
+    <h1>My Site</h1>
+    <div class="image-wrapper" id="imgBox">
+      <img src="https://source.unsplash.com/800x450/?nature,technology" alt="Landing image">
+    </div>
+  </section>
+
+  <script>
+    // Reveal the main content when we scroll past the intro slide
+    const hero = document.querySelector('.hero');
+    const sentinel = document.createElement('div');
+    sentinel.style.position = 'absolute';
+    sentinel.style.top = '100vh'; // just after the intro section
+    document.body.appendChild(sentinel);
+    const revealObserver = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          hero.classList.add('visible');
+          revealObserver.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.1 });
+    revealObserver.observe(sentinel);
+
+    // Scroll‑reveal for the image inside the hero section
+    const imgBox = document.getElementById('imgBox');
+    const imgObserver = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          imgBox.classList.add('visible');
+          imgObserver.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.5 });
+    imgObserver.observe(imgBox);
+  </script>
+</body>
+</html>

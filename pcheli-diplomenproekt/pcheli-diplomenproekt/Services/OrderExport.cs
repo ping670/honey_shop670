@@ -11,7 +11,7 @@ public static class OrderExport
     {
         "Номер", "Дата (UTC)", "Статус", "Плащане", "Статус на плащане", "Клиент", "Телефон", "Имейл", "Град",
         "Адрес", "Куриер", "Тип доставка", "Артикули", "Междинна сума", "Отстъпка", "Доставка", "Общо", "Промо код",
-        "Подарък", "Съобщение към подаръка", "Бележки"
+        "Подарък", "Съобщение към подаръка", "Бележки", "Желана дата на доставка"
     };
 
     /// <summary>Клетки, започващи с = + - @, се префиксират с „'“, за да не се изпълнят като формула в Excel.</summary>
@@ -38,7 +38,8 @@ public static class OrderExport
                 Cell(o.PaymentMethod), Cell(o.PaymentStatus), Cell(o.CustomerName), Cell(o.CustomerPhone), Cell(o.CustomerEmail),
                 Cell(o.DeliveryCity), Cell(o.DeliveryAddress), Cell(o.Courier), Cell(o.DeliveryType), Cell(items),
                 Money(o.Subtotal), Money(o.DiscountAmount), Money(o.ShippingAmount), Money(o.TotalAmount), Cell(o.PromoCode),
-                o.IsGift ? "да" : "не", Cell(o.GiftMessage), Cell(o.Notes)
+                o.IsGift ? "да" : "не", Cell(o.GiftMessage), Cell(o.Notes),
+                o.DeliveryDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty
             }));
         }
         return new UTF8Encoding(true).GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
@@ -73,7 +74,9 @@ public static class OrderExport
         if (shop.VatNote.Length > 0) sb.Append($"<br><span class=\"muted\">{e.Encode(shop.VatNote)}</span>");
         sb.Append($"</div><div><b>Клиент</b><br>{e.Encode(o.CustomerName)}<br>тел. {e.Encode(o.CustomerPhone)}");
         if (o.CustomerEmail.Length > 0) sb.Append($"<br>{e.Encode(o.CustomerEmail)}");
-        sb.Append($"<br>{e.Encode(o.DeliveryCity)}, {e.Encode(o.DeliveryAddress)}</div></div>");
+        sb.Append($"<br>{e.Encode(o.DeliveryCity)}, {e.Encode(o.DeliveryAddress)}");
+        if (o.DeliveryDate is { } wanted) sb.Append($"<br>Желана дата на доставка: {wanted:dd.MM.yyyy}");
+        sb.Append("</div></div>");
         sb.Append("<table><thead><tr><th>Артикул</th><th class=\"n\">Кол.</th><th class=\"n\">Ед. цена</th><th class=\"n\">Общо</th></tr></thead><tbody>");
         foreach (var i in o.Items)
             sb.Append($"<tr><td>{e.Encode(i.ProductName)} <span class=\"muted\">({e.Encode(i.Weight)})</span></td><td class=\"n\">{i.Quantity}</td><td class=\"n\">{Money(i.UnitPrice)} €</td><td class=\"n\">{Money(i.TotalPrice)} €</td></tr>");
@@ -118,6 +121,7 @@ public static class OrderExport
             sb.Append($"<h1><span>{e.Encode(o.OrderNumber)}</span><span>{e.Encode(o.Courier)} · {e.Encode(o.DeliveryType)}</span></h1>");
             sb.Append($"<div class=\"box\"><b>Получател</b><span class=\"big\">{e.Encode(o.CustomerName)}</span><br>тел. {e.Encode(o.CustomerPhone)}<br>{e.Encode(o.DeliveryCity)}, {e.Encode(o.DeliveryAddress)}</div>");
             sb.Append($"<div class=\"box\"><b>Подател</b>{e.Encode(senderName)}{(apiaries.Length > 0 ? " · " + e.Encode(apiaries) : "")}<br>тел. {e.Encode(senderPhone)}</div>");
+            if (o.DeliveryDate is { } date) sb.Append($"<div class=\"box\"><b>Доставка на дата</b>{date:dd.MM.yyyy}</div>");
             sb.Append("<div class=\"box\"><b>Съдържание</b><ul>");
             foreach (var i in o.Items) sb.Append($"<li>{i.Quantity}× {e.Encode(i.ProductName)} ({e.Encode(i.Weight)})</li>");
             sb.Append("</ul></div>");
